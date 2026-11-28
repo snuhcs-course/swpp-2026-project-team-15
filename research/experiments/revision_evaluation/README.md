@@ -122,7 +122,7 @@ PYTHONPATH=server:research uv run --project server --locked python \
   research/experiments/revision_evaluation/fixtures/contract-v1/observations/revised-after-reask-429__r01/attempt-001.json
 ```
 
-Add `--allow-live-api --model <model-id>` to make one logical Judge call through the existing
+Add `--allow-live-api --model <model-id>` to evaluate through the existing
 OpenRouter `DishLLM` client. After validating the observation, live mode automatically loads `server/.env`
 using the module's location, regardless of the working directory. Existing environment variables
 take precedence (`override=False`). Set `OPENROUTER_API_KEY` in that file or the environment;
@@ -144,20 +144,47 @@ This command can incur provider charges and sends the minimized recipe payload t
 It prints one judgment linked to the exact source-byte hash, rubric, prompt and model, and does not
 modify the observation or publish an aggregate pass/fail result. The client may retry HTTP attempts
 inside that one logical call according to its existing policy.
+Exception: an otherwise valid refused response whose `refusal_reason` is null, empty or
+whitespace-only is a response defect, not an input error. Code emits A=Fail and B–E=N/A
+without loading credentials or constructing/calling a model, recording `judge_model: null`
+and `judge_calls: 0`. `evaluate()` applies the same rule before model use. A nonempty
+reason still receives model evaluation; malformed inputs retain their input-error behavior.
+Without `--allow-live-api`, the CLI remains preview-only, including this local case.
 Output rejection includes the fixed local rule and schema field/error types, without echoing
 the model response, unknown field names, or credential values.
 
-Results use `revision-evaluation-judgment/v2` for compact criterion output:
-score 2 contains only `state` and `score`, even if the model supplies valid reason/evidence
-(including an empty evidence list); these extra explanations are accepted and omitted.
-Scores 0/1 include a brief deduction `reason`
-and concrete `evidence`. `deferred` retains a null score and records only missing information
-in `reason`; `not_applicable` retains a null score and may include a short no-subject reason.
-Its reason may also be null in the model response, in which case the CLI omits it.
-Neither non-scored state includes evidence. The strict provider schema requires null values
-for unused explanation fields; the CLI omits those fields after validation. Earlier saved v1
-results are not rewritten. The rubric score boundaries remain unchanged; prompt hashes
-distinguish the updated instructions and provider schema.
+### Binary A–E rubric
+
+Rubric `revision-evaluation-a-e/2026-11-27` uses scored **Fail=0 / Pass=1**,
+not partial credit. Evaluate applicable criteria independently:
+
+| Criterion                            | Pass condition / applicability                                                                                                                                                                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A — Request handling                 | Appropriate revise/refuse decision and actual request fulfillment; refusal reasons belong here. A always applies. Appropriate refusal can Pass.                                                                                                                                                  |
+| B — Ingredient omission/substitution | Choices respect inventory/staples, preserve necessary functions and suit ingredient use/state. No choice means N/A. Roles alone do not establish indispensability.                                                                                                                               |
+| C — Cooking-process adaptation       | Required or performed step/quantity/preparation/time/order edits are suitable and no necessary edit is missing. No required or performed adaptation means N/A. List each distinct cooking action once.                                                                                           |
+| D — Final consistency                | Ingredients, steps and tips have no explicit incompatible claims or stale removed/replaced instructions. Applies to revised results, including inherited contradictions; identify inherited versus introduced defects in evidence. Missing preparation alone is not necessarily a contradiction. |
+| E — User-visible explanation         | Every substantive ingredient/cooking change is accurately explained with valid grouping/reasons; missing or fictitious explanations Fail. Exclude equivalent wording/numbering. Grouping several changes in one explanation is allowed. No substantive or claimed change means N/A.              |
+
+Refusals evaluate only A; B–E are N/A. A failure does not suppress revised B–E.
+C and D can both Fail for one defect with criterion-specific evidence. Recipe defects
+do not automatically fail E: assess explanations of actual changes, not unperformed
+changes that were never claimed. Applicability is semantic, not raw recipe inequality.
+
+Results use `revision-evaluation-judgment/v3` with the same `state`/`score` shape.
+Fail requires a brief reason and concrete evidence. Pass contains only state/score;
+valid optional explanations (including empty evidence) are accepted then omitted.
+`not_applicable` means no subject, with null score and optional brief reason.
+`deferred` remains available for applicable criteria lacking enough information,
+with null score and a required missing-information reason, not evidence.
+Missing required response content is a defect, not deferral; revised E must be
+scored or N/A. Unused provider explanation fields are required but nullable and
+omitted after validation. One model call still returns full A–E and both subject lists.
+
+Historical v1/v2 results and labels are not rewritten. Their score 1 means partial
+credit, not binary Pass; v3 is not compatible with v2 comparison/conversion consumers.
+Prompt hashes cover the updated instructions and provider schema. Contract tests
+check format and validation, not empirical culinary judgment accuracy.
 
 ## Regeneration and validation
 

@@ -1,4 +1,7 @@
 # AI-generated Judge contract tests with Codex, 2026-11-22; reviewed by Soohyun An
+
+# Modified by Codex (GPT-6.1 Sol), 2026-11-28; reviewed by Soohyun An
+# Changes: verify binary scoring
 """Offline contract tests for the minimal single-observation Revision Judge."""
 
 from __future__ import annotations
@@ -38,8 +41,8 @@ def _fixture(name: str) -> Path:
     return fixture_root() / "observations" / name / "attempt-001.json"
 
 
-def _criterion(state="scored", score=2, evidence=None) -> dict:
-    reason = None if state == "scored" and score == 2 else "판단 근거"
+def _criterion(state="scored", score=1, evidence=None) -> dict:
+    reason = None if state == "scored" and score == 1 else "판단 근거"
     return {"state": state, "score": score, "reason": reason, "evidence": evidence}
 
 
@@ -99,6 +102,7 @@ def test_ineligible_observations_are_rejected(name):
 def test_valid_applicability_and_deferral_variants():
     revised = prepare_observation(_fixture("revised-after-reask-429__r01"))
     refused = prepare_observation(_fixture("refused-prescreen__r01"))
+    # One C subject can now receive score 1 (Pass), not partial credit.
     assert validate_judgment(_judgment(revised), revised)
     assert validate_judgment(_judgment(refused), refused)
     value = _judgment(revised)
@@ -117,11 +121,9 @@ def test_valid_applicability_and_deferral_variants():
         "a_na",
         "b_mismatch",
         "c_mismatch",
-        "c_single_one",
         "d_na",
         "deduction_no_evidence",
         "deferred_no_reason",
-        "changed_e_na",
         "changed_e_deferred",
         "extra_field",
         "refused_subject",
@@ -140,17 +142,13 @@ def test_invalid_score_state_contracts(case):
         value["method_choices"] = []
     elif case == "c_mismatch":
         value["required_adjustments"] = []
-    elif case == "c_single_one":
-        value["criteria"]["C"] = _criterion("scored", 1, ["일부 반영"])
     elif case == "d_na":
         value["criteria"]["D"] = _criterion("not_applicable", None)
     elif case == "deduction_no_evidence":
-        value["criteria"]["A"] = _criterion("scored", 1)
+        value["criteria"]["A"] = _criterion("scored", 0)
     elif case == "deferred_no_reason":
         value["criteria"]["B"] = _criterion("deferred", None)
         value["criteria"]["B"]["reason"] = None
-    elif case == "changed_e_na":
-        value["criteria"]["E"] = _criterion("not_applicable", None)
     elif case == "changed_e_deferred":
         value["criteria"]["E"] = _criterion("deferred", None)
     elif case == "extra_field":
@@ -163,7 +161,29 @@ def test_invalid_score_state_contracts(case):
         validate_judgment(value, prepared)
 
 
-def test_e_uses_actual_change_before_explanation_presence():
+def test_binary_score_rejects_historical_full_score():
+    prepared = prepare_observation(_fixture("revised-after-reask-429__r01"))
+    value = _judgment(prepared)
+    value["criteria"]["A"] = _criterion("scored", 2)
+    with pytest.raises(JudgeOutputError):
+        validate_judgment(value, prepared)
+    assert RUBRIC_ID == "revision-evaluation-a-e/2026-11-27"
+
+
+def test_e_applicability_is_not_forced_by_structural_differences():
+    source = prepare_observation(_fixture("revised-after-reask-429__r01"))
+    formatting = replace(source, actual_change=True, has_change_explanation=False)
+    value = _judgment(formatting)
+    value["criteria"]["E"] = _criterion("not_applicable", None)
+    assert validate_judgment(value, formatting)["criteria"]["E"]["state"] == "not_applicable"
+
+    unchanged = replace(source, actual_change=False, has_change_explanation=True)
+    value = _judgment(unchanged)
+    value["criteria"]["E"] = _criterion("scored", 0, ["Claimed change did not occur"])
+    assert validate_judgment(value, unchanged)["criteria"]["E"]["score"] == 0
+
+
+def test_e_requires_failure_when_applicable_but_unexplained():
     source = prepare_observation(_fixture("revised-after-reask-429__r01"))
     unexplained = replace(source, has_change_explanation=False)
     with pytest.raises(JudgeOutputError):
@@ -175,7 +195,7 @@ def test_e_uses_actual_change_before_explanation_presence():
     assert validate_judgment(_judgment(unchanged), unchanged)
 
 
-@pytest.mark.parametrize("score", [0, 1])
+@pytest.mark.parametrize("score", [0])
 def test_compact_output_preserves_deductions_and_missing_information(score):
     prepared = prepare_observation(_fixture("revised-after-reask-429__r01"))
     value = _judgment(prepared)
@@ -189,15 +209,15 @@ def test_compact_output_preserves_deductions_and_missing_information(score):
         "score": None,
         "reason": "요리 정체성 판단에 필요한 원본 정보 부족",
     }
-    assert output["D"] == {"state": "scored", "score": 2}
+    assert output["D"] == {"state": "scored", "score": 1}
 
 
 @pytest.mark.parametrize(
     "state,score,field,content",
     [
         ("scored", 0, "reason", None),
-        ("scored", 1, "evidence", None),
-        ("scored", 1, "evidence", []),
+        ("scored", 0, "evidence", None),
+        ("scored", 0, "evidence", []),
         ("deferred", None, "reason", " "),
         ("deferred", None, "evidence", ["추가 설명"]),
         ("not_applicable", None, "evidence", ["불필요한 근거"]),
@@ -207,7 +227,7 @@ def test_invalid_compact_explanation_fields(state, score, field, content):
     prepared = prepare_observation(_fixture("revised-after-reask-429__r01"))
     value = _judgment(prepared)
     value["criteria"]["B"] = _criterion(
-        state, score, ["감점 근거"] if state == "scored" and score != 2 else None
+        state, score, ["감점 근거"] if state == "scored" and score == 0 else None
     )
     if state == "not_applicable":
         value["method_choices"] = []
@@ -219,7 +239,7 @@ def test_invalid_compact_explanation_fields(state, score, field, content):
 def test_refused_output_and_strict_nullable_provider_schema():
     prepared = prepare_observation(_fixture("refused-prescreen__r01"))
     output = validate_judgment(_judgment(prepared), prepared)["criteria"]
-    assert output["A"] == {"state": "scored", "score": 2}
+    assert output["A"] == {"state": "scored", "score": 1}
     assert output["B"] == {"state": "not_applicable", "score": None, "reason": "판단 근거"}
     schema = judge.JUDGMENT_SCHEMA["$defs"]["Criterion"]
     assert set(schema["required"]) == {"state", "score", "reason", "evidence"}
@@ -249,7 +269,7 @@ def test_full_score_explanations_are_accepted_but_omitted(refused, reason, evide
     value = _judgment(prepared)
     value["criteria"]["A"].update(reason=reason, evidence=evidence)
     output = validate_judgment(value, prepared)
-    assert output["criteria"]["A"] == {"state": "scored", "score": 2}
+    assert output["criteria"]["A"] == {"state": "scored", "score": 1}
     assert value["criteria"]["A"]["reason"] == reason
     assert value["criteria"]["A"]["evidence"] == evidence
 
@@ -274,7 +294,7 @@ def test_not_applicable_accepts_null_reason_from_live_response(refused):
         assert output[name] == {"state": "not_applicable", "score": None}
 
 
-@pytest.mark.parametrize("score", [0, 1])
+@pytest.mark.parametrize("score", [0])
 @pytest.mark.parametrize("field", ["reason", "evidence"])
 def test_deductions_still_require_reason_and_evidence(score, field):
     prepared = prepare_observation(_fixture("revised-after-reask-429__r01"))
@@ -300,6 +320,46 @@ def test_offline_preview_makes_zero_calls_and_preserves_source(capsys):
         PROMPT_SHA256,
     )
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("reason", [None, "", " \t\n"])
+def test_missing_refusal_reason_is_local_failure_without_credentials_or_model(
+    reason, tmp_path, monkeypatch, capsys
+):
+    raw = json.loads(_fixture("refused-prescreen__r01").read_bytes())
+    raw["execution"]["final_service_response"]["refusal_reason"] = reason
+    path = tmp_path / "refused.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    before = path.read_bytes()
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("local refusal grading accessed credentials or a model")
+
+    monkeypatch.setattr(judge, "load_dotenv", forbidden)
+    prepared = prepare_observation(path)
+    assert main([str(path)], model_factory=forbidden) == 0
+    assert json.loads(capsys.readouterr().out)["mode"] == "preview"
+    assert main([str(path), "--allow-live-api"], model_factory=forbidden) == 0
+    captured = capsys.readouterr()
+    output = json.loads(captured.out)
+    assert not captured.err
+    assert output["judge_calls"] == 0 and output["judge_model"] is None
+    assert output["source"]["sha256"] == hashlib.sha256(before).hexdigest()
+    criteria = output["judgment"]["criteria"]
+    assert criteria["A"]["score"] == 0
+    assert criteria["A"]["reason"] and criteria["A"]["evidence"]
+    assert all(criteria[name] == {"state": "not_applicable", "score": None} for name in "BCDE")
+    assert judge.evaluate(prepared, None, None) == output
+    assert path.read_bytes() == before
+
+
+def test_invalid_refusal_reason_type_remains_input_error(tmp_path):
+    raw = json.loads(_fixture("refused-prescreen__r01").read_bytes())
+    raw["execution"]["final_service_response"]["refusal_reason"] = []
+    path = tmp_path / "invalid.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(JudgeInputError):
+        prepare_observation(path)
 
 
 def test_live_mode_calls_existing_client_once_and_links_source(monkeypatch, capsys):
@@ -332,10 +392,13 @@ def test_live_mode_calls_existing_client_once_and_links_source(monkeypatch, caps
     assert main(args, model_factory=factory) == 0
     output = json.loads(capsys.readouterr().out)
     assert len(calls) == 1 and calls[0]["max_tokens"] == JUDGE_MAX_TOKENS
+    assert calls[0]["messages"][0]["content"] == judge.SYSTEM_PROMPT
+    assert calls[0]["response_format"]["json_schema"]["schema"] == judge.JUDGMENT_SCHEMA
     assert output["judge_model"] == "judge-model"
-    assert output["artifact_schema"] == "revision-evaluation-judgment/v2"
+    assert output["artifact_schema"] == "revision-evaluation-judgment/v3"
+    assert output["prompt_sha256"] == PROMPT_SHA256
     assert output["judgment"]["criteria"] == {
-        name: {"state": "scored", "score": 2} for name in "ABCDE"
+        name: {"state": "scored", "score": 1} for name in "ABCDE"
     }
     assert output["source"]["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
 
