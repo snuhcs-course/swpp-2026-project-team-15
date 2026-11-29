@@ -12,6 +12,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.mylittlechef.model.Ingredient
+import com.example.mylittlechef.domain.Dish
 import com.example.mylittlechef.ui.fridge.FridgeScreen
 import com.example.mylittlechef.ui.onboarding.OnboardingDone
 import com.example.mylittlechef.ui.onboarding.OnboardingNickname
@@ -59,16 +60,42 @@ private fun OnboardingDonePreview() = PreviewFrame {
 @Composable
 private fun FridgeScreenPreview() = MainTabPreview(BottomTab.FRIDGE)
 
-@Preview(name = "Recipe · default", showBackground = true, showSystemUi = true)
+@Preview(name = "Fridge · empty", showBackground = true, showSystemUi = true)
 @Composable
-private fun RecipeScreenPreview() = MainTabPreview(BottomTab.RECIPE)
+private fun FridgeEmptyScreenPreview() = MainTabPreview(BottomTab.FRIDGE, fridgeEmpty = true)
+
+@Preview(name = "Recipe · empty", showBackground = true, showSystemUi = true)
+@Composable
+private fun RecipeEmptyScreenPreview() = MainTabPreview(BottomTab.RECIPE, recipeDishes = emptyList())
+
+@Preview(name = "Recipe · sample card", showBackground = true, showSystemUi = true)
+@Composable
+private fun RecipeSampleScreenPreview() = MainTabPreview(
+    BottomTab.RECIPE,
+    recipeDishes = listOf(
+        Dish(
+            id = "preview-kimchi-fried-rice",
+            name = "김치볶음밥",
+            category = "한식",
+            have = listOf("김치", "밥", "대파"),
+            missing = listOf("달걀"),
+            reason = "냉장고 재료를 활용한 한 끼예요.",
+            searchUrl = "",
+            hasRecipe = true
+        )
+    )
+)
 
 @Preview(name = "Profile · default", showBackground = true, showSystemUi = true)
 @Composable
 private fun ProfileScreenPreview() = MainTabPreview(BottomTab.PROFILE)
 
 @Composable
-private fun MainTabPreview(initialTab: BottomTab) = PreviewFrame {
+private fun MainTabPreview(
+    initialTab: BottomTab,
+    fridgeEmpty: Boolean = false,
+    recipeDishes: List<Dish>? = null
+) = PreviewFrame {
     var selectedRoute by remember(initialTab) { mutableStateOf(initialTab.route) }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -76,11 +103,12 @@ private fun MainTabPreview(initialTab: BottomTab) = PreviewFrame {
     ) { contentPadding ->
         Box(Modifier.fillMaxSize().padding(contentPadding)) {
             when (selectedRoute) {
-                Routes.FRIDGE -> PreviewFridgeContent()
+                Routes.FRIDGE -> PreviewFridgeContent(empty = fridgeEmpty)
                 Routes.RECIPE -> RecipeContent(
                     dishes = remember { DishViewModel() },
                     onDishClick = {},
-                    nickname = "요리"
+                    nickname = "요리",
+                    previewDishes = recipeDishes
                 )
                 Routes.PROFILE -> PreviewProfileContent()
             }
@@ -89,11 +117,11 @@ private fun MainTabPreview(initialTab: BottomTab) = PreviewFrame {
 }
 
 @Composable
-private fun PreviewFridgeContent() {
+private fun PreviewFridgeContent(empty: Boolean = false) {
     val user = remember { UserViewModel(nickname = "요리") }
     val fridge = remember {
         FridgeViewModel().apply {
-            addIngredients(listOf(Ingredient("달걀"), Ingredient("양파"), Ingredient("두부")))
+            if (!empty) addIngredients(listOf(Ingredient("달걀"), Ingredient("양파"), Ingredient("두부")))
         }
     }
     FridgeScreen(

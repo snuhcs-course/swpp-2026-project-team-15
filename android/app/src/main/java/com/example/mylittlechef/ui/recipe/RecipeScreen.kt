@@ -97,7 +97,8 @@ fun RecipeContent(
     dishes: DishViewModel,
     onDishClick: (Dish) -> Unit,
     modifier: Modifier = Modifier,
-    nickname: String = "나"
+    nickname: String = "나",
+    previewDishes: List<Dish>? = null
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(RecipeTab.RECOMMENDED) }
     var showInfo by remember { mutableStateOf(false) }
@@ -123,11 +124,13 @@ fun RecipeContent(
             dishes.consumeRefreshFeedback(it.id)
         }
     }
-    val state=dishes.state
+    val state = previewDishes?.let { sample ->
+        if (sample.isEmpty()) DishUiState.EmptyFridge else DishUiState.Success(sample, "preview")
+    } ?: dishes.state
     val loading=state is DishUiState.Loading
     val error=(state as? DishUiState.Error)?.message
     val visible=when(selectedTab) {
-        RecipeTab.RECOMMENDED -> dishes.visibleSuggestions(query)
+        RecipeTab.RECOMMENDED -> previewDishes ?: dishes.visibleSuggestions(query)
         RecipeTab.LIKE -> dishes.favoriteDishes().filter {
             query.isBlank() || it.name.contains(query.trim(), ignoreCase = true)
         }
@@ -197,7 +200,7 @@ fun RecipeContent(
                         disabledBorderColor=Color.Transparent
                     ),
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={search()}))
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(7.dp))
             Column(Modifier.weight(1f).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).horizontalScroll(rememberScrollState())) {
                 listOf(RecipeTab.RECOMMENDED to "추천",RecipeTab.LIKE to "즐겨찾기").forEach { (tab,label) ->

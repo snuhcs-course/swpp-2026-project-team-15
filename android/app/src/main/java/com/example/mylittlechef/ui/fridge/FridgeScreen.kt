@@ -224,48 +224,50 @@ private fun FridgeContent(
                     )
                 }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
-                Text("${ingredients.size}가지 재료", Modifier.weight(1f), color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment=Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
                 FridgeSortDropdown(selected = sortType, onSelected = { sortType = it })
             }
-            val categories = ingredients.map { appearanceCatalog.appearanceFor(it.name).category }.distinct()
-            if (categories.isNotEmpty() && sortType == FridgeSortType.CATEGORY) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected=categoryFilter==null,onClick={categoryFilter=null},label={Text("전체")})
-                categories.forEach { category ->
-                    FilterChip(selected=categoryFilter==category.key,onClick={categoryFilter=if(categoryFilter==category.key)null else category.key},
-                        label={Text(category.label)},modifier=Modifier.testTag("fridge-category-"+category.key))
+            Column(Modifier.weight(1f).fillMaxWidth()) {
+                val categories = ingredients.map { appearanceCatalog.appearanceFor(it.name).category }.distinct()
+                if (categories.isNotEmpty() && sortType == FridgeSortType.CATEGORY) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected=categoryFilter==null,onClick={categoryFilter=null},label={Text("전체")})
+                    categories.forEach { category ->
+                        FilterChip(selected=categoryFilter==category.key,onClick={categoryFilter=if(categoryFilter==category.key)null else category.key},
+                            label={Text(category.label)},modifier=Modifier.testTag("fridge-category-"+category.key))
+                    }
                 }
-            }
-            Spacer(Modifier.height(4.dp))
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val areaHeight = maxHeight
-                Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    Box(Modifier.fillMaxWidth().heightIn(min = areaHeight)
-                        .background(MaterialTheme.colorScheme.background)) {
-                        FridgeShelves(
-                            ingredients = displayedIngredients.filter { categoryFilter == null || appearanceCatalog.appearanceFor(it.name).category.key == categoryFilter },
-                            catalog = appearanceCatalog,
-                            groupedByCategory = sortType == FridgeSortType.CATEGORY,
-                            managing = selecting,
-                            selectedNames = selected.toSet(),
-                            onIngredientClick = onIngredientClick,
-                            onSelectionChange = { selectedNames = it.toList() },
-                            controlsEnabled = controlsEnabled,
-                            onRemoveIngredient = { name ->
-                                selectedNames = if (name in selectedNames) selectedNames - name else selectedNames + name
-                            },
-                            onLongPressIngredient = { name ->
-                                if (!selecting) {
-                                    selecting = true
-                                    selectedNames = listOf(name)
-                                } else if (name !in selectedNames) selectedNames = selectedNames + name
-                            },
-                            modifier = Modifier.padding(top = 4.dp, bottom = 24.dp)
-                        )
-                        if (ingredients.isEmpty()) {
-                            Text("냉장고가 비었어요", Modifier.align(Alignment.TopCenter).padding(top = 35.dp),
-                                style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(4.dp))
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val areaHeight = maxHeight
+                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = areaHeight)
+                            .background(MaterialTheme.colorScheme.background)) {
+                            FridgeShelves(
+                                ingredients = displayedIngredients.filter { categoryFilter == null || appearanceCatalog.appearanceFor(it.name).category.key == categoryFilter },
+                                catalog = appearanceCatalog,
+                                groupedByCategory = sortType == FridgeSortType.CATEGORY,
+                                managing = selecting,
+                                selectedNames = selected.toSet(),
+                                onIngredientClick = onIngredientClick,
+                                onSelectionChange = { selectedNames = it.toList() },
+                                controlsEnabled = controlsEnabled,
+                                onRemoveIngredient = { name ->
+                                    selectedNames = if (name in selectedNames) selectedNames - name else selectedNames + name
+                                },
+                                onLongPressIngredient = { name ->
+                                    if (!selecting) {
+                                        selecting = true
+                                        selectedNames = listOf(name)
+                                    } else if (name !in selectedNames) selectedNames = selectedNames + name
+                                },
+                                modifier = Modifier.padding(top = 4.dp, bottom = 24.dp)
+                            )
+                            if (ingredients.isEmpty()) {
+                                Text("냉장고가 비었어요", Modifier.align(Alignment.TopCenter).padding(top = 35.dp),
+                                    style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }

@@ -20,7 +20,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFFB6D6A5), onPrimary = Color(0xFF12320F), tertiary=Color(0xFFD7B9EA),
+    primary = Color(0xFF000000), onPrimary = Color.White, tertiary=Color(0xFFD7B9EA),
     primaryContainer = Color(0xFF284A24), onPrimaryContainer = Color(0xFFD0EDC7),
     secondary = Color(0xFFB7CEAC), onSecondary = Color(0xFF253420),
     background = Color(0xFF18231F), onBackground = Color(0xFFE3E9DE),
@@ -38,7 +38,7 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF205A3F), onPrimary = Color.White, tertiary=Color(0xFF70528C),
+    primary = Color(0xFF000000), onPrimary = Color.White, tertiary=Color(0xFF70528C),
     primaryContainer = Color(0xFFD8EED1), onPrimaryContainer = Color(0xFF163412),
     secondary = Color(0xFF52634A), onSecondary = Color.White,
     background = Color(0xFFFFFFFF), onBackground = Color(0xFF1A3028),
