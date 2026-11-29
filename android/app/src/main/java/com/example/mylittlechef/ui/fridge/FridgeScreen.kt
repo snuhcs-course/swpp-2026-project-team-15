@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -230,12 +231,16 @@ private fun FridgeContent(
             }
             Column(Modifier.weight(1f).fillMaxWidth()) {
                 val categories = ingredients.map { appearanceCatalog.appearanceFor(it.name).category }.distinct()
-                if (categories.isNotEmpty() && sortType == FridgeSortType.CATEGORY) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                if (categories.isNotEmpty() && sortType == FridgeSortType.CATEGORY) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected=categoryFilter==null,onClick={categoryFilter=null},label={Text("전체")})
+                    FridgeCategoryChip(label = "전체", selected = categoryFilter == null, onClick = { categoryFilter = null })
                     categories.forEach { category ->
-                        FilterChip(selected=categoryFilter==category.key,onClick={categoryFilter=if(categoryFilter==category.key)null else category.key},
-                            label={Text(category.label)},modifier=Modifier.testTag("fridge-category-"+category.key))
+                        FridgeCategoryChip(
+                            label = category.label,
+                            selected = categoryFilter == category.key,
+                            onClick = { categoryFilter = if (categoryFilter == category.key) null else category.key },
+                            modifier = Modifier.testTag("fridge-category-" + category.key)
+                        )
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -347,6 +352,37 @@ private fun FridgeContent(
                 TextButton(modifier = Modifier.testTag("cancel-ingredient-delete"),
                     enabled = controlsEnabled, onClick = { confirming = false }) { Text("취소") }
             }
+        )
+    }
+}
+
+@Composable
+private fun FridgeCategoryChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val selectedBackground = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+        Color(0xFFF2F2F7)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    Surface(
+        modifier = modifier
+            .defaultMinSize(minHeight = 32.dp)
+            .selectable(selected = selected, role = Role.Checkbox, onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        color = if (selected) selectedBackground else Color.Transparent
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 14.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            ),
+            color = MaterialTheme.colorScheme.primary
         )
     }
 }
