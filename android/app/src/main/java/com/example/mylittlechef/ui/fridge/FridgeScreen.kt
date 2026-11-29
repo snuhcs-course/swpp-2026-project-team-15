@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -210,11 +211,16 @@ private fun FridgeContent(
                         .tourAnchor("fridge-manage"),
                     contentAlignment = Alignment.BottomEnd
                 ) {
+                    val manageTextColor = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+                        Color(0xFF000000)
+                    } else {
+                        MaterialTheme.colorScheme.onBackground
+                    }
                     Text(
                         if(selecting) "완료" else "관리",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Normal,
-                        color = Color(0xFF000000)
+                        color = manageTextColor
                     )
                 }
             }

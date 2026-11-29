@@ -16,6 +16,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.awaitCancellation
+import androidx.activity.compose.BackHandler
 import com.example.mylittlechef.ui.help.LocalSectionTour
 import com.example.mylittlechef.ui.help.tourAnchor
 import androidx.compose.animation.AnimatedVisibility
@@ -31,6 +32,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -42,6 +44,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -99,6 +104,15 @@ fun RecipeContent(
     var searchText by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     val keyboard=LocalSoftwareKeyboardController.current
+    val focusManager=LocalFocusManager.current
+    var searchFocused by remember { mutableStateOf(false) }
+    val searchActive = searchFocused || searchText.isNotBlank() || query.isNotBlank()
+    BackHandler(enabled = searchActive) {
+        searchText = ""
+        query = ""
+        keyboard?.hide()
+        focusManager.clearFocus(force = true)
+    }
     val search={ keyboard?.hide(); query=searchText }
     val snackbar=remember {SnackbarHostState()}
     val pullState=rememberPullToRefreshState()
@@ -114,7 +128,9 @@ fun RecipeContent(
     val error=(state as? DishUiState.Error)?.message
     val visible=when(selectedTab) {
         RecipeTab.RECOMMENDED -> dishes.visibleSuggestions(query)
-        RecipeTab.LIKE -> dishes.favoriteDishes()
+        RecipeTab.LIKE -> dishes.favoriteDishes().filter {
+            query.isBlank() || it.name.contains(query.trim(), ignoreCase = true)
+        }
     }
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 0.dp)) {
@@ -147,25 +163,65 @@ fun RecipeContent(
                     )
                 }
             }
-            if(selectedTab==RecipeTab.RECOMMENDED) {
-                OutlinedTextField(searchText,{searchText=it.take(100); if(it.isBlank()) query=""},singleLine=true,
-                    placeholder={Text("레시피 이름 검색",style=MaterialTheme.typography.bodyMedium)},
-                    leadingIcon={Icon(painterResource(R.drawable.ic_ui_search),contentDescription=null,modifier=Modifier.size(20.dp))},
-                    trailingIcon={IconButton(onClick={search()},modifier=Modifier.testTag("recipe-search-submit")) {
-                        Text("검색",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
-                    }},shape=RoundedCornerShape(13.dp),
-                    modifier=Modifier.fillMaxWidth().padding(horizontal=20.dp).testTag("recipe-search").tourAnchor("recipe-browse"),
-                    colors=OutlinedTextFieldDefaults.colors(unfocusedContainerColor=MaterialTheme.colorScheme.surfaceVariant,
-                        unfocusedBorderColor=MaterialTheme.colorScheme.outlineVariant),
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(searchText,{searchText=it.take(100); if(it.isBlank()) query=""},singleLine=true,
+                    placeholder={Text("레시피 검색",style=MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                        color=Color(0xFFC7C7CC))},
+                    leadingIcon={Icon(
+                        painterResource(R.drawable.ic_ui_search),
+                        contentDescription=null,
+                        modifier=Modifier.padding(start=8.dp).size(20.dp)
+                    )},
+                    trailingIcon={
+                        if (searchActive) IconButton(
+                            onClick = { searchText = ""; query = "" },
+                            modifier = Modifier.testTag("recipe-search-clear")
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_ui_close),
+                                contentDescription = "검색어 지우기",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    },shape=RoundedCornerShape(24.dp),
+                    modifier=Modifier.fillMaxWidth().padding(horizontal=15.dp)
+                        .onFocusChanged { searchFocused = it.isFocused }
+                        .testTag("recipe-search").tourAnchor("recipe-browse"),
+                    textStyle=MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                    colors=OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor=Color.Transparent,
+                        unfocusedContainerColor=Color(0xFFF2F2F7),
+                        disabledContainerColor=Color(0xFFF2F2F7),
+                        focusedBorderColor=MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor=Color.Transparent,
+                        disabledBorderColor=Color.Transparent
+                    ),
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={search()}))
-            }
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.weight(1f).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).horizontalScroll(rememberScrollState())) {
                 listOf(RecipeTab.RECOMMENDED to "추천",RecipeTab.LIKE to "즐겨찾기").forEach { (tab,label) ->
+                    val selected = selectedTab == tab
                     Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                        TextButton(onClick={selectedTab=tab},modifier=Modifier.testTag("recipe-tab-${tab.name}")) { Text(label,style=MaterialTheme.typography.labelMedium,
-                            color=if(selectedTab==tab) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant) }
-                        HorizontalDivider(Modifier.width(if(tab==RecipeTab.LIKE) 64.dp else 48.dp),thickness=2.dp,
-                            color=if(selectedTab==tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background)
+                        Box(
+                            modifier = Modifier
+                                .height(48.dp)
+                                .selectable(selected = selected, role = Role.Tab) { selectedTab = tab }
+                                .padding(start = 8.dp, end = 8.dp, bottom = 4.dp)
+                                .testTag("recipe-tab-${tab.name}"),
+                            contentAlignment = Alignment.BottomCenter
+                        ) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Light
+                                ),
+                                color = if (selected) MaterialTheme.colorScheme.onSurface
+                                else Color(0xFFC7C7CC)
+                            )
+                        }
+                        HorizontalDivider(Modifier.width(if(tab==RecipeTab.LIKE) 56.dp else 32.dp),thickness=2.dp,
+                            color=if(selected) NicknameAccent else MaterialTheme.colorScheme.background)
                     }
                 }
             }
@@ -179,12 +235,10 @@ fun RecipeContent(
                 Text(message,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
                 TextButton(onClick=dishes::retry) {Text("다시 시도")}
             } }
-            if(selectedTab==RecipeTab.RECOMMENDED) {
-                if(query.isNotBlank()) Text("불러온 목록에서 검색해요.",Modifier.padding(horizontal=20.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                if(!loading && dishes.lastHidden!=null) Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Text("이번 목록에서 숨겼어요.",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
-                    TextButton(onClick=dishes::undoHide) {Text("실행 취소")}
-                }
+            if(query.isNotBlank()) Text("현재 목록에서 검색해요.",Modifier.padding(horizontal=20.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if(selectedTab==RecipeTab.RECOMMENDED && !loading && dishes.lastHidden!=null) Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text("이번 목록에서 숨겼어요.",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
+                TextButton(onClick=dishes::undoHide) {Text("실행 취소")}
             }
             Box(Modifier.weight(1f).fillMaxWidth().testTag("recipe-list-content")) {
                 val results:@Composable BoxScope.()->Unit = {
@@ -196,7 +250,8 @@ fun RecipeContent(
                     } else if(error==null&&visible.isEmpty()) {
                         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),contentAlignment=Alignment.Center) {
                             Text(when {
-                                selectedTab==RecipeTab.LIKE -> "즐겨찾기한 레시피가 없어요."
+                                selectedTab==RecipeTab.LIKE && query.isBlank() -> "즐겨찾기한 레시피가 없어요."
+                                query.isNotBlank() -> "검색 조건에 맞는 레시피가 없어요."
                                 state is DishUiState.EmptyFridge -> "냉장고에 재료를 넣으면 만들 수 있는 요리를 보여 드려요."
                                 state is DishUiState.NoMatch -> "지금 재료로 만들 수 있는 요리를 찾지 못했어요."
                                 else -> "검색 조건에 맞는 레시피가 없어요."
@@ -216,6 +271,7 @@ fun RecipeContent(
                             state=pullState,isRefreshing=false,modifier=Modifier.align(Alignment.TopCenter))},
                         content=results)
                 } else Box(Modifier.fillMaxSize(),content=results)
+            }
             }
         }
         SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter).padding(16.dp))
