@@ -11,6 +11,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +50,7 @@ import com.example.mylittlechef.ui.theme.NicknameAccent
 import com.example.mylittlechef.viewmodel.FridgeViewModel
 import com.example.mylittlechef.viewmodel.IngredientSuggestionViewModel
 import com.example.mylittlechef.viewmodel.UserViewModel
+import kotlin.math.ceil
 import com.example.mylittlechef.viewmodel.DishViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -180,26 +185,73 @@ private fun FridgeContent(
         if (selectedNames.isEmpty()) confirming = false
     }
     BackHandler(enabled = selecting && !confirming) { if (controlsEnabled) cancelSelection() }
+    val controlBorderColor = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+        Color(0xFFC7C7CC)
+    } else {
+        Color(0xFF8E8E93)
+    }
+    val headerActionShadowColor = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+        Color.Black.copy(alpha = 0.28f)
+    } else {
+        Color.White.copy(alpha = 0.26f)
+    }
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 0.dp)) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
+                    modifier = Modifier.weight(1f),
                     text = buildAnnotatedString {
                         withStyle(SpanStyle(color = NicknameAccent)) { append(nickname) }
                         append(" 님의 냉장고")
                     },
                     fontSize = 24.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!selecting) Box(
+                        modifier = Modifier
+                            .size(width = 68.dp, height = 28.dp)
+                            .shadow(
+                                elevation = 3.dp,
+                                shape = RoundedCornerShape(12.dp),
+                                ambientColor = headerActionShadowColor,
+                                spotColor = headerActionShadowColor
+                            )
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .clickable(enabled = controlsEnabled, role = Role.Button, onClick = onSuggestionsClick)
+                            .testTag("ingredient-suggestions"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "재료 추천",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraLight,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 Box(
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .size(width = 44.dp, height = 28.dp)
+                        .shadow(
+                            elevation = 3.dp,
+                            shape = RoundedCornerShape(12.dp),
+                            ambientColor = headerActionShadowColor,
+                            spotColor = headerActionShadowColor
+                        )
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surface)
                         .clickable(
                             enabled = controlsEnabled && ingredients.isNotEmpty(),
                             role = Role.Button,
@@ -210,7 +262,7 @@ private fun FridgeContent(
                         )
                         .testTag("manage-fridge")
                         .tourAnchor("fridge-manage"),
-                    contentAlignment = Alignment.BottomEnd
+                    contentAlignment = Alignment.Center
                 ) {
                     val manageTextColor = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
                         Color(0xFF000000)
@@ -219,10 +271,11 @@ private fun FridgeContent(
                     }
                     Text(
                         if(selecting) "완료" else "관리",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Normal,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraLight,
                         color = manageTextColor
                     )
+                }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment=Alignment.CenterVertically) {
@@ -243,15 +296,36 @@ private fun FridgeContent(
                         )
                     }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(16.dp))
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val areaHeight = maxHeight
+                    val shelfHeight = 72.dp
+                    val itemHeight = 44.dp
+                    val visibleShelfCount = ceil(areaHeight.value / (shelfHeight.value + 1f)).toInt().coerceAtLeast(1)
                     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        Box(Modifier.fillMaxWidth().heightIn(min = areaHeight)
-                            .background(MaterialTheme.colorScheme.background)) {
+                        val contentBackground = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+                            Color(0xFFF2F2F7)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        }
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = areaHeight)
+                                .padding(horizontal = 20.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(contentBackground)
+                        ) {
                             FridgeShelves(
                                 ingredients = displayedIngredients.filter { categoryFilter == null || appearanceCatalog.appearanceFor(it.name).category.key == categoryFilter },
                                 catalog = appearanceCatalog,
+                                minShelves = visibleShelfCount,
+                                shelfHeight = shelfHeight,
+                                itemHeight = itemHeight,
+                                lineColor = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+                                    Color(0xFFC7C7CC)
+                                } else {
+                                    Color(0xFF48484A)
+                                },
                                 groupedByCategory = sortType == FridgeSortType.CATEGORY,
                                 managing = selecting,
                                 selectedNames = selected.toSet(),
@@ -277,19 +351,9 @@ private fun FridgeContent(
                     }
                 }
             }
-            if (!selecting) {
-                Surface(onClick=onSuggestionsClick, enabled=controlsEnabled, shape=RoundedCornerShape(12.dp),
-                    color=MaterialTheme.colorScheme.surfaceVariant,
-                    modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("ingredient-suggestions")) {
-                    Row(Modifier.padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Text("추가 재료 추천",Modifier.weight(1f),style=MaterialTheme.typography.labelMedium)
-                        Icon(painterResource(R.drawable.ic_more),null,Modifier.size(16.dp))
-                    }
-                }
-            } else {
-                // Match the recommendation row's minimum height so entering management
-                // does not insert content above the grid or change its starting position.
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("fridge-selection-summary"),
+            if (selecting) {
+                // Keep a stable tail row so entering management does not shift the grid.
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 48.dp).testTag("fridge-selection-summary"),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text("${selected.size}개 선택", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     TextButton(onClick = { selectedNames = ingredients.map { it.name } }, enabled = controlsEnabled) {
@@ -298,24 +362,27 @@ private fun FridgeContent(
                 }
             }
             if (!selecting) {
-                Row(Modifier.fillMaxWidth().tourAnchor("fridge-add").padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).tourAnchor("fridge-add").padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = onAddIngredientClick, enabled = controlsEnabled,
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("fridge-photo-add"),
-                        shape=RoundedCornerShape(13.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)) {
+                        shape=RoundedCornerShape(13.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                        colors=ButtonDefaults.buttonColors(containerColor=NicknameAccent,contentColor=MaterialTheme.colorScheme.onPrimary)) {
                         Icon(painterResource(R.drawable.ic_camera), contentDescription = null,
-                            modifier = Modifier.size(20.dp).testTag("photo-action-icon"))
-                        Spacer(Modifier.width(6.dp)); Text("사진 추가", style=MaterialTheme.typography.labelMedium)
+                            modifier = Modifier.size(24.dp).testTag("photo-action-icon"))
+                        Spacer(Modifier.width(6.dp)); Text("사진 추가", style=MaterialTheme.typography.labelMedium.copy(fontSize=16.sp,fontWeight=FontWeight.SemiBold))
                     }
                     OutlinedButton(onClick = onManualAddClick, enabled = controlsEnabled,
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("fridge-manual-add"),
-                        shape=RoundedCornerShape(13.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)) {
+                        shape=RoundedCornerShape(13.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                        border=BorderStroke(1.dp, controlBorderColor),
+                        colors=ButtonDefaults.outlinedButtonColors(containerColor=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.primary)) {
                         Icon(painterResource(R.drawable.ic_edit), contentDescription = null,
-                            modifier = Modifier.size(20.dp).testTag("manual-action-icon"))
-                        Spacer(Modifier.width(6.dp)); Text("직접 입력", style=MaterialTheme.typography.labelMedium)
+                            modifier = Modifier.size(24.dp).testTag("manual-action-icon"))
+                        Spacer(Modifier.width(6.dp)); Text("직접 입력", style=MaterialTheme.typography.labelMedium.copy(fontSize=16.sp,fontWeight=FontWeight.SemiBold))
                     }
                 }
             }            else {
-                Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick=::cancelSelection,enabled=controlsEnabled,shape=RoundedCornerShape(13.dp),modifier=Modifier.weight(1f).heightIn(min=52.dp)) {Text("취소")}
                     Button(onClick={confirming=true},enabled=controlsEnabled&&selected.isNotEmpty(),shape=RoundedCornerShape(13.dp),
                         colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error),

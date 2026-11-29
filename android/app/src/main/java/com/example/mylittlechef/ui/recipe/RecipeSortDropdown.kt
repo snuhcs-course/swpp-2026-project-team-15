@@ -50,7 +50,7 @@ fun RecipeSortDropdown(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
                     selected.label,
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Normal)
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 )
                 Icon(
                     painterResource(R.drawable.ic_more),

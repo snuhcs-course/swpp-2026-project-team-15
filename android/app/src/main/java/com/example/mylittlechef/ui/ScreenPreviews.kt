@@ -163,7 +163,13 @@ private fun PreviewFridgeContent(empty: Boolean = false) {
     val user = remember { UserViewModel(nickname = "요리") }
     val fridge = remember {
         FridgeViewModel().apply {
-            if (!empty) addIngredients(listOf(Ingredient("달걀"), Ingredient("양파"), Ingredient("두부")))
+            if (!empty) addIngredients(
+                listOf(
+                    Ingredient("달걀"), Ingredient("양파"), Ingredient("두부"), Ingredient("감자"),
+                    Ingredient("간장"), Ingredient("김치"), Ingredient("우유"), Ingredient("당근"),
+                    Ingredient("대파"), Ingredient("버섯"), Ingredient("사과"), Ingredient("토마토")
+                )
+            )
         }
     }
     FridgeScreen(
