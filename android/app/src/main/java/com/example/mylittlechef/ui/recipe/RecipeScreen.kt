@@ -23,7 +23,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -45,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -115,6 +115,11 @@ fun RecipeContent(
         focusManager.clearFocus(force = true)
     }
     val search={ keyboard?.hide(); query=searchText }
+    val searchBackground = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+        Color(0xFFF2F2F7)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
     val snackbar=remember {SnackbarHostState()}
     val pullState=rememberPullToRefreshState()
     val feedback=dishes.refreshFeedback
@@ -193,8 +198,8 @@ fun RecipeContent(
                     textStyle=MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
                     colors=OutlinedTextFieldDefaults.colors(
                         focusedContainerColor=Color.Transparent,
-                        unfocusedContainerColor=Color(0xFFF2F2F7),
-                        disabledContainerColor=Color(0xFFF2F2F7),
+                        unfocusedContainerColor=searchBackground,
+                        disabledContainerColor=searchBackground,
                         focusedBorderColor=MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor=Color.Transparent,
                         disabledBorderColor=Color.Transparent
@@ -217,6 +222,7 @@ fun RecipeContent(
                             Text(
                                 label,
                                 style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 15.sp,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Light
                                 ),
                                 color = if (selected) MaterialTheme.colorScheme.onSurface
@@ -321,30 +327,50 @@ fun RecipeCard(dishes:DishViewModel,dish:Dish,onDishClick:(Dish)->Unit) {
     val liked=dishes.isFavorite(dish.id)
     val known=dishes.isSuggested(dish.id)
     Surface(Modifier.fillMaxWidth().testTag("recipe-card-${dish.id}").clickable(role=Role.Button,onClickLabel="영상과 레시피 보기"){onDishClick(dish)},
-        shape=RecipeUiDefaults.CardShape,border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant),color=MaterialTheme.colorScheme.surface) {
+        shape=RecipeUiDefaults.CardShape,
+        color=if(MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFFF2F2F7) else MaterialTheme.colorScheme.surfaceVariant) {
         Column {
             Box {
                 RecipeImage(dish.name,dish.thumbnailUrl,Modifier.fillMaxWidth().aspectRatio(2f).testTag("recipe-image-${dish.id}"),playMark=true)
                 Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface.copy(alpha=.94f),modifier=Modifier.align(Alignment.TopEnd).padding(10.dp)) {
                     IconButton(onClick={dishes.toggleFavorite(dish)},modifier=Modifier.testTag("recipe-bookmark-${dish.id}")) {
                         Icon(painterResource(if(liked)R.drawable.ic_ui_heart_filled else R.drawable.ic_ui_heart),
-                            contentDescription=if(liked)"즐겨찾기 해제" else "즐겨찾기 추가",tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(22.dp))
+                            contentDescription=if(liked)"즐겨찾기 해제" else "즐겨찾기 추가",
+                            tint=if(liked) Color(0xFF992626) else MaterialTheme.colorScheme.primary,
+                            modifier=Modifier.size(22.dp))
                     }
                 }
             }
-            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 19.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Text(dish.name,Modifier.weight(1f),fontSize=18.sp,style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    Text(dish.name,Modifier.weight(1f),fontSize=18.sp,
+                        style=MaterialTheme.typography.titleMedium.copy(fontWeight=FontWeight.SemiBold),
+                        color=MaterialTheme.colorScheme.primary,maxLines=2,overflow=TextOverflow.Ellipsis)
                     if(dish.category.isNotBlank()) {Spacer(Modifier.width(10.dp))
-                        Text(dish.category,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                        Text(dish.category,style=MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),color=MaterialTheme.colorScheme.primary)}
                 }
                 val missing=dish.missing
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(if(!known)"재고 조건을 다시 확인해 주세요" else if(missing.isEmpty())"핵심 재료가 다 있어요" else {
-                    val rest=(missing.size-2).coerceAtLeast(0)
-                    "부족한 핵심 재료 ${missing.size}개 · ${missing.take(2).joinToString(", ")}"+if(rest>0)" 외 ${rest}개" else ""
-                },modifier=Modifier.weight(1f).testTag("recipe-missing-${dish.id}"),style=MaterialTheme.typography.bodySmall,color=if(known&&missing.isNotEmpty())MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                    IconButton(onClick={onDishClick(dish)}) {Icon(painterResource(R.drawable.ic_more),contentDescription="more",modifier=Modifier.size(16.dp))}
+                Text(
+                    text = buildAnnotatedString {
+                        when {
+                            !known -> append("재고 조건을 다시 확인해 주세요")
+                            missing.isEmpty() -> append("핵심 재료가 다 있어요")
+                            else -> {
+                                val rest = (missing.size - 2).coerceAtLeast(0)
+                                append("부족한 핵심 재료 ${missing.size}개 · ")
+                                withStyle(SpanStyle(color = Color(0xFF992626))) {
+                                    append(missing.take(2).joinToString(", "))
+                                }
+                                if (rest > 0) append(" 외 ${rest}개")
+                            }
+                        }
+                    },
+                    modifier=Modifier.weight(1f).testTag("recipe-missing-${dish.id}"),
+                    style=MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                    color=MaterialTheme.colorScheme.primary
+                )
+                    Icon(painterResource(R.drawable.ic_more),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(12.dp))
                 }
             }
         }

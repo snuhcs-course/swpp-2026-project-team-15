@@ -15,26 +15,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF000000), onPrimary = Color.White, tertiary=Color(0xFFD7B9EA),
-    primaryContainer = Color(0xFF284A24), onPrimaryContainer = Color(0xFFD0EDC7),
-    secondary = Color(0xFFB7CEAC), onSecondary = Color(0xFF253420),
-    background = Color(0xFF18231F), onBackground = Color(0xFFE3E9DE),
-    surface = Color(0xFF18231F), onSurface = Color(0xFFE3E9DE),
-    surfaceVariant = Color(0xFF223129), onSurfaceVariant = Color(0xFFC1CAB9),
-    outline = Color(0xFF899580), outlineVariant = Color(0xFF304137),
-    errorContainer = Color(0xFF5B2B25), onErrorContainer = Color(0xFFFFDAD4),
-    // Containers on the green palette: dialogs, menus and selected chips otherwise fall back to
-    // Material's default purple-grey in dark mode (dark-mode review, 2026-11-20).
-    secondaryContainer = Color(0xFF3A5233), onSecondaryContainer = Color(0xFFD9EBCF),
-    surfaceContainerLowest = Color(0xFF111A16), surfaceContainerLow = Color(0xFF1C2823),
-    surfaceContainer = Color(0xFF202D27), surfaceContainerHigh = Color(0xFF2A3832),
-    surfaceContainerHighest = Color(0xFF34433C), surfaceBright = Color(0xFF3B4A43),
-    surfaceDim = Color(0xFF18231F)
+    primary = Color(0xFFF2F2F7), onPrimary = Color(0xFF1C1C1E), tertiary=Color(0xFFD1D1D6),
+    primaryContainer = Color(0xFF2C2C2E), onPrimaryContainer = Color(0xFFF2F2F7),
+    secondary = Color(0xFFD1D1D6), onSecondary = Color(0xFF1C1C1E),
+    background = Color(0xFF1C1C1E), onBackground = Color(0xFFF2F2F7),
+    surface = Color(0xFF1C1C1E), onSurface = Color(0xFFF2F2F7),
+    surfaceVariant = Color(0xFF2C2C2E), onSurfaceVariant = Color(0xFFC7C7CC),
+    outline = Color(0xFF8E8E93), outlineVariant = Color(0xFF3A3A3C),
+    errorContainer = Color(0xFF5C2B28), onErrorContainer = Color(0xFFFFDAD6),
+    secondaryContainer = Color(0xFF3A3A3C), onSecondaryContainer = Color(0xFFF2F2F7),
+    surfaceContainerLowest = Color(0xFF0A0A0A), surfaceContainerLow = Color(0xFF161618),
+    surfaceContainer = Color(0xFF1C1C1E), surfaceContainerHigh = Color(0xFF242426),
+    surfaceContainerHighest = Color(0xFF2C2C2E), surfaceBright = Color(0xFF3A3A3C),
+    surfaceDim = Color(0xFF1C1C1E)
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -77,6 +76,12 @@ fun MyLittleChefTheme(
     if (!view.isInEditMode) {
         SideEffect {
             (view.context as? Activity)?.window?.let { window ->
+                window.statusBarColor = colorScheme.background.toArgb()
+                window.navigationBarColor = colorScheme.background.toArgb()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.isStatusBarContrastEnforced = false
+                    window.isNavigationBarContrastEnforced = false
+                }
                 WindowCompat.getInsetsController(window,view).apply {
                     isAppearanceLightStatusBars=!darkTheme
                     isAppearanceLightNavigationBars=!darkTheme

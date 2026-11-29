@@ -32,13 +32,14 @@ import com.example.mylittlechef.R
 import com.example.mylittlechef.data.local.localDataStore
 import com.example.mylittlechef.data.local.SectionTourRepository
 import com.example.mylittlechef.domain.*
-import com.example.mylittlechef.ui.components.NavTabText
 import com.example.mylittlechef.ui.fridge.*
 import com.example.mylittlechef.ui.help.SectionTourHost
 import com.example.mylittlechef.ui.profile.ProfileScreen
 import com.example.mylittlechef.ui.recipe.RecipeScreen
-import com.example.mylittlechef.ui.theme.GreenGray
-import com.example.mylittlechef.ui.theme.DeepGreen
+import com.example.mylittlechef.ui.theme.NicknameAccent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
 import com.example.mylittlechef.viewmodel.*
 
 // 하단 탭 정의. 탭을 추가/변경할 때 이 enum만 고치면 된다
@@ -55,6 +56,11 @@ enum class BottomTab(
 
 @Composable
 internal fun MainBottomNavigation(currentRoute: String, onTabSelected: (String) -> Unit) {
+    val unselectedTint = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+        Color(0xFFC7C7CC)
+    } else {
+        Color(0xFF8E8E93)
+    }
     NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
         BottomTab.entries.forEach { tab ->
             NavigationBarItem(
@@ -66,13 +72,20 @@ internal fun MainBottomNavigation(currentRoute: String, onTabSelected: (String) 
                         contentDescription = tab.label
                     )
                 },
-                label = { NavTabText(text = tab.label) },
+                label = {
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (currentRoute == tab.route) FontWeight.Medium else FontWeight.Normal
+                        )
+                    )
+                },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedTextColor = DeepGreen,
-                    unselectedIconColor = GreenGray,
-                    unselectedTextColor = GreenGray,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                    selectedIconColor = NicknameAccent,
+                    selectedTextColor = NicknameAccent,
+                    unselectedIconColor = unselectedTint,
+                    unselectedTextColor = unselectedTint,
+                    indicatorColor = Color.Transparent
                 )
             )
         }

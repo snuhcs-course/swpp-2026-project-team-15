@@ -15,7 +15,7 @@ val NicknameAccent: Color
     @Composable get() = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
         Color(0xFF00614F)
     } else {
-        Color(0xFF80D8C3)
+        Color(0xFF50D6B2)
     }
 
 val Gray: Color

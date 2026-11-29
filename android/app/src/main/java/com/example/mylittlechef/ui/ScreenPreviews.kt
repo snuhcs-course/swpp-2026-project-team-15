@@ -1,5 +1,6 @@
 package com.example.mylittlechef.ui
 
+import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -8,18 +9,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.mylittlechef.model.Ingredient
 import com.example.mylittlechef.domain.Dish
+import com.example.mylittlechef.domain.DishSort
+import com.example.mylittlechef.domain.FridgeSortType
+import com.example.mylittlechef.ui.fridge.FridgeSortDropdown
 import com.example.mylittlechef.ui.fridge.FridgeScreen
 import com.example.mylittlechef.ui.onboarding.OnboardingDone
 import com.example.mylittlechef.ui.onboarding.OnboardingNickname
 import com.example.mylittlechef.ui.onboarding.OnboardingPantry
 import com.example.mylittlechef.ui.profile.ProfileScreen
 import com.example.mylittlechef.ui.recipe.RecipeContent
+import com.example.mylittlechef.ui.recipe.RecipeSortDropdown
 import com.example.mylittlechef.ui.theme.MyLittleChefTheme
+import androidx.compose.material3.MaterialTheme
 import com.example.mylittlechef.navigation.BottomTab
 import com.example.mylittlechef.navigation.MainBottomNavigation
 import com.example.mylittlechef.navigation.Routes
@@ -85,6 +93,40 @@ private fun RecipeSampleScreenPreview() = MainTabPreview(
         )
     )
 )
+
+@Preview(name = "Recipe · sample card dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, showSystemUi = true)
+@Composable
+private fun RecipeSampleDarkScreenPreview() = RecipeSampleScreenPreview()
+
+@Preview(name = "Fridge sort popup", showBackground = true, showSystemUi = true)
+@Composable
+private fun FridgeSortPopupPreview() = PreviewFrame {
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.Center
+    ) {
+        FridgeSortDropdown(FridgeSortType.CATEGORY, onSelected = {}, initiallyExpanded = true)
+    }
+}
+
+@Preview(name = "Fridge sort popup dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, showSystemUi = true)
+@Composable
+private fun FridgeSortPopupDarkPreview() = FridgeSortPopupPreview()
+
+@Preview(name = "Recipe sort popup", showBackground = true, showSystemUi = true)
+@Composable
+private fun RecipeSortPopupPreview() = PreviewFrame {
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.Center
+    ) {
+        RecipeSortDropdown(DishSort.FEWEST_MISSING, onSelected = {}, initiallyExpanded = true)
+    }
+}
+
+@Preview(name = "Recipe sort popup dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, showSystemUi = true)
+@Composable
+private fun RecipeSortPopupDarkPreview() = RecipeSortPopupPreview()
 
 @Preview(name = "Profile · default", showBackground = true, showSystemUi = true)
 @Composable

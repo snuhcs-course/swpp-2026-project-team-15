@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
@@ -30,9 +31,10 @@ import com.example.mylittlechef.domain.FridgeSortType
 fun FridgeSortDropdown(
     selected: FridgeSortType,
     onSelected: (FridgeSortType) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initiallyExpanded: Boolean = false
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
     Box(modifier) {
         TextButton(
             onClick = { expanded = true },
@@ -52,12 +54,25 @@ fun FridgeSortDropdown(
                 )
             }
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = MaterialTheme.colorScheme.background
+        ) {
             FridgeSortType.entries.forEach { type ->
                 DropdownMenuItem(
-                    text = { Text(type.label) },
+                    text = {
+                        Text(
+                            type.label,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Normal
+                            )
+                        )
+                    },
                     onClick = { onSelected(type); expanded = false },
-                    modifier = Modifier.heightIn(min=48.dp).testTag("fridge-sort-${type.name}")
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
+                    modifier = Modifier.height(40.dp).testTag("fridge-sort-${type.name}")
                 )
             }
         }
