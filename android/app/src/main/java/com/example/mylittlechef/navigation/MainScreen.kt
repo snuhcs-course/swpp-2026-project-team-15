@@ -53,6 +53,32 @@ enum class BottomTab(
     PROFILE(Routes.PROFILE, "내 정보", R.drawable.ic_profile)
 }
 
+@Composable
+internal fun MainBottomNavigation(currentRoute: String, onTabSelected: (String) -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
+        BottomTab.entries.forEach { tab ->
+            NavigationBarItem(
+                selected = currentRoute == tab.route,
+                onClick = { onTabSelected(tab.route) },
+                icon = {
+                    Icon(
+                        painter = painterResource(tab.iconRes),
+                        contentDescription = tab.label
+                    )
+                },
+                label = { NavTabText(text = tab.label) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedTextColor = DeepGreen,
+                    unselectedIconColor = GreenGray,
+                    unselectedTextColor = GreenGray,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                )
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun MainScreen(
@@ -113,34 +139,7 @@ fun MainScreen(
     Scaffold(
         modifier = modifier,
         snackbarHost = {if(currentRoute!=Routes.FRIDGE) AdditionFeedback(fridge,Modifier.padding(12.dp))},
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
-                BottomTab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = currentRoute == tab.route,
-                        onClick = {currentRoute=tab.route},
-                        icon = {
-                            Icon(
-                                painter = painterResource(tab.iconRes),
-                                contentDescription = tab.label
-                            )
-                        },
-                        label = {
-                            NavTabText(
-                                text = tab.label
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, // readable on the pill in dark mode
-                            selectedTextColor = DeepGreen,
-                            unselectedIconColor = GreenGray,
-                            unselectedTextColor = GreenGray,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer // Figma처럼 선택 배경(알약 모양) 제거
-                        )
-                    )
-                }
-            }
-        }
+        bottomBar = { MainBottomNavigation(currentRoute) { currentRoute = it } }
     ) { innerPadding ->
         tabTransition.Crossfade(modifier=Modifier.padding(innerPadding),animationSpec=tween(130)) {route ->
             tabStates.SaveableStateProvider(route) {
@@ -150,7 +149,7 @@ fun MainScreen(
                         onManualAddClick=onManualAddClick,transient=fridgeTransient,
                         dishes=dishes,onRecipeClick=onDishClick)
                     Routes.RECIPE -> RecipeScreen(fridge=fridge,dishes=dishes,
-                        onDishClick={onDishClick(it.id)},active=currentRoute==Routes.RECIPE)
+                        onDishClick={onDishClick(it.id)},active=currentRoute==Routes.RECIPE,nickname=user.nickname)
                     Routes.PROFILE -> ProfileScreen(user=user,fridge=fridge,
                         onEditNicknameClick=onEditNicknameClick,onEditUtensilClick=onEditUtensilClick,
                         onEditAllergyClick=onEditAllergyClick,onEditPantryClick=onEditPantryClick,

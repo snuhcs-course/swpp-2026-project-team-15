@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -21,18 +22,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.mylittlechef.R
 import com.example.mylittlechef.data.local.IngredientPresentationProvider
 import com.example.mylittlechef.domain.FridgeSortType
 import com.example.mylittlechef.domain.IngredientPresentationCatalog
 import com.example.mylittlechef.domain.sortFridgeIngredients
 import com.example.mylittlechef.model.Ingredient
-import com.example.mylittlechef.ui.components.TitleText
 import com.example.mylittlechef.ui.fridge.components.FridgeShelves
+import com.example.mylittlechef.ui.theme.NicknameAccent
 import com.example.mylittlechef.viewmodel.FridgeViewModel
 import com.example.mylittlechef.viewmodel.IngredientSuggestionViewModel
 import com.example.mylittlechef.viewmodel.UserViewModel
@@ -172,14 +180,43 @@ private fun FridgeContent(
     BackHandler(enabled = selecting && !confirming) { if (controlsEnabled) cancelSelection() }
 
     Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "내 냉장고", style=MaterialTheme.typography.titleLarge, fontSize=22.sp, color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.weight(1f))
-                TextButton(enabled = controlsEnabled && ingredients.isNotEmpty(),
-                    modifier = Modifier.testTag("manage-fridge").tourAnchor("fridge-manage"),
-                    onClick = { if(selecting) cancelSelection() else { selectedNames = emptyList(); selecting = true } }) { Text(if(selecting) "완료" else "관리") }
+        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 0.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = NicknameAccent)) { append(nickname) }
+                        append(" 님의 냉장고")
+                    },
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clickable(
+                            enabled = controlsEnabled && ingredients.isNotEmpty(),
+                            role = Role.Button,
+                            onClick = {
+                                if (selecting) cancelSelection()
+                                else { selectedNames = emptyList(); selecting = true }
+                            }
+                        )
+                        .testTag("manage-fridge")
+                        .tourAnchor("fridge-manage"),
+                    contentAlignment = Alignment.BottomEnd
+                ) {
+                    Text(
+                        if(selecting) "완료" else "관리",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = Color(0xFF000000)
+                    )
+                }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
                 Text("${ingredients.size}가지 재료", Modifier.weight(1f), color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)

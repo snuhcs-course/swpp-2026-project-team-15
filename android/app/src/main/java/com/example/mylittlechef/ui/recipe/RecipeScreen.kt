@@ -48,12 +48,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mylittlechef.R
 import com.example.mylittlechef.domain.Dish
+import com.example.mylittlechef.ui.theme.NicknameAccent
 import com.example.mylittlechef.viewmodel.DishUiState
 import com.example.mylittlechef.viewmodel.DishViewModel
 import com.example.mylittlechef.viewmodel.FridgeViewModel
@@ -61,7 +66,14 @@ import com.example.mylittlechef.viewmodel.FridgeViewModel
 enum class RecipeTab { RECOMMENDED, LIKE }
 
 @Composable
-fun RecipeScreen(fridge: FridgeViewModel, dishes: DishViewModel, onDishClick: (Dish) -> Unit, modifier: Modifier = Modifier, active:Boolean=true) {
+fun RecipeScreen(
+    fridge: FridgeViewModel,
+    dishes: DishViewModel,
+    onDishClick: (Dish) -> Unit,
+    modifier: Modifier = Modifier,
+    active: Boolean = true,
+    nickname: String = "나"
+) {
     val names = fridge.ingredients.map { it.name }
     val tourActive=LocalSectionTour.current?.active == true
     val owner=LocalLifecycleOwner.current
@@ -71,12 +83,17 @@ fun RecipeScreen(fridge: FridgeViewModel, dishes: DishViewModel, onDishClick: (D
             awaitCancellation()
         }
     }
-    RecipeContent(dishes, onDishClick, modifier)
+    RecipeContent(dishes, onDishClick, modifier, nickname)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RecipeContent(dishes: DishViewModel, onDishClick: (Dish) -> Unit, modifier: Modifier = Modifier) {
+fun RecipeContent(
+    dishes: DishViewModel,
+    onDishClick: (Dish) -> Unit,
+    modifier: Modifier = Modifier,
+    nickname: String = "나"
+) {
     var selectedTab by rememberSaveable { mutableStateOf(RecipeTab.RECOMMENDED) }
     var showInfo by remember { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
@@ -100,15 +117,34 @@ fun RecipeContent(dishes: DishViewModel, onDishClick: (Dish) -> Unit, modifier: 
         RecipeTab.LIKE -> dishes.favoriteDishes()
     }
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start=20.dp,end=12.dp,top=12.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("오늘의 레시피",style=MaterialTheme.typography.titleLarge,fontSize=22.sp)
-                    Text("우리 집 재료에서 시작하는 한 끼",style=MaterialTheme.typography.bodySmall,
-                        color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=5.dp))
-                }
-                IconButton(onClick={showInfo=true},modifier=Modifier.testTag("recipe-info").semantics { contentDescription="레시피 안내" }) {
-                    Icon(painterResource(R.drawable.ic_ui_info),contentDescription=null,modifier=Modifier.size(22.dp))
+        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 0.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = NicknameAccent)) { append(nickname) }
+                        append(" 님을 위한 레시피")
+                    },
+                    modifier = Modifier.weight(1f),
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable(onClick = { showInfo = true }, role = Role.Button)
+                        .testTag("recipe-info")
+                        .semantics { contentDescription = "레시피 안내" },
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_ui_info),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
             if(selectedTab==RecipeTab.RECOMMENDED) {

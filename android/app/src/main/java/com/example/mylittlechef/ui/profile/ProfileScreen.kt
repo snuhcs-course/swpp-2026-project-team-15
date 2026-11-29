@@ -47,10 +47,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.mylittlechef.R
 import com.example.mylittlechef.model.Preset
-import com.example.mylittlechef.ui.components.TitleText
 import com.example.mylittlechef.ui.theme.DeepGreen
 import com.example.mylittlechef.ui.theme.GreenGray
 import com.example.mylittlechef.viewmodel.FridgeViewModel
@@ -106,16 +107,20 @@ fun ProfileContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(
-                horizontal = 20.dp
-            )
+            .padding(horizontal = 10.dp, vertical = 0.dp)
     )
     {
-        Spacer(Modifier.height(20.dp))
-
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top) {
-            TitleText(text="내 정보",
-                color=MaterialTheme.colorScheme.onBackground,modifier=Modifier.weight(1f))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Text(
+                text = "내 정보",
+                modifier = Modifier.weight(1f),
+                fontSize = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
             AppearancePicker()
         }
         LocalAppearanceSettings.current.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
