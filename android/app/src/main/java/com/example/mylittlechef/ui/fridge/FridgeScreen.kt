@@ -375,14 +375,18 @@ private fun FridgeCategoryChip(
         shape = RoundedCornerShape(24.dp),
         color = if (selected) selectedBackground else Color.Transparent
     ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 14.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-            ),
-            color = MaterialTheme.colorScheme.primary
-        )
+        Box(
+            modifier = Modifier.defaultMinSize(minHeight = 32.dp).padding(horizontal = 12.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 14.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                ),
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
     }
 }
