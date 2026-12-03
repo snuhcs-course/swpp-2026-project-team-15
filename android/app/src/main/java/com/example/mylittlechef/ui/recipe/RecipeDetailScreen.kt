@@ -216,7 +216,12 @@ fun RecipeDetailScreen(
                         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RecipeUiDefaults.CardShape) {
                             Box(Modifier.fillMaxWidth().bringIntoViewRequester(revisionAnchor).padding(16.dp)) {
                                 RevisionPanel(recipe.recipe, revision, showSuggestion,
-                                    onRequest = { showSuggestion = true; onRevise() },
+                                    // Codex-assisted, 2026-12-02: explain the empty-fridge guard without a paid request.
+                                    onRequest = {
+                                        if (fridge != null && fridge.ingredients.isEmpty()) {
+                                            scope.launch { snackbar.showSnackbar("냉장고에 재료를 먼저 등록해 주세요.") }
+                                        } else { showSuggestion = true; onRevise() }
+                                    },
                                     onToggle = { showSuggestion = !showSuggestion },
                                     onOriginal = { showSuggestion = false; scope.launch { anchor.bringIntoView() } })
                             }
@@ -311,9 +316,8 @@ private fun RevisionPanel(recipe: DishRecipe, state: ReviseUiState?, showingSugg
         Text(if (showingSuggestion && revised != null) "AI 수정 제안" else "원본 레시피", style = MaterialTheme.typography.titleMedium)
         Text("보유 재료를 고려해 이 요리의 재료와 조리법을 조정해요.", style = MaterialTheme.typography.bodyMedium)
         when {
-            state == null -> if (recipe.hasMissing) Button(onClick = onRequest, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("revise-button"),
+            state == null -> Button(onClick = onRequest, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("revise-button"),
                 shape = RecipeUiDefaults.ButtonShape) { Text("내 재료로 바꾸기") }
-            else Text("지금 재료로 그대로 만들 수 있어요.", color = MaterialTheme.colorScheme.primary)
             state is ReviseUiState.Loading -> IngredientLoading(LoadingTask.REVISION,Modifier.testTag("selected-revision-progress"))
             revised != null -> {
                 OutlinedButton(onClick = onToggle, shape=RecipeUiDefaults.ButtonShape, modifier = Modifier.heightIn(min = 48.dp).testTag("revision-toggle")) {

@@ -7,7 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
@@ -34,17 +34,17 @@ fun EntrySheet(onClose: () -> Unit, heightFraction: Float = .82f, content: @Comp
             false
         } else true
     })
-    val density=LocalDensity.current
-    val imeOpen=WindowInsets.ime.getBottom(density)>0
-    LaunchedEffect(imeOpen) { if(imeOpen && !closing) state.expand() }
+    // Codex-assisted, 2026-12-02: keep one stable anchor; only the editor scrolls.
+    val sheetHeight = LocalConfiguration.current.screenHeightDp.dp * heightFraction.coerceIn(.5f, 1f)
     // Save completion survives rotation during the exit animation without a second save.
     LaunchedEffect(closing) { if(closing) { state.hide(); onClose() } }
     ModalBottomSheet(onDismissRequest={close()}, sheetState=state,
+        sheetGesturesEnabled=false,
         containerColor=MaterialTheme.colorScheme.background,
         modifier=Modifier.testTag("ingredient-entry-sheet")) {
         BackHandler { close() }
         CompositionLocalProvider(LocalEntrySheet provides controls) {
-            Box(Modifier.fillMaxWidth().fillMaxHeight(if(imeOpen) .94f else heightFraction).imePadding()) { content() }
+            Box(Modifier.fillMaxWidth().heightIn(max=sheetHeight).height(sheetHeight)) { content() }
         }
     }
     if(confirmClose) AlertDialog(onDismissRequest={confirmClose=false},
