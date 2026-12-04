@@ -91,8 +91,9 @@
     "분홍소시지": "소시지",
     "건멸치": "멸치",
     "말린멸치": "멸치",
-    "옥수수캔": "옥수수",
-    "캔옥수수": "옥수수",
+    "옥수수캔": "옥수수통조림",
+    "캔옥수수": "옥수수통조림",
+    "통조림옥수수": "옥수수통조림",
     "스위트콘": "옥수수",
     "샐러리": "셀러리",
     "단단한두부": "두부",
@@ -150,6 +151,7 @@
   },
   "kinds_note": "A general name in a recipe is covered by owning any one kind of it; owning the general name does not cover a specific kind.",
   "kinds": {
+    "옥수수": ["옥수수통조림"],
     "고추": [
       "청양고추",
       "풋고추",

@@ -50,6 +50,10 @@ class StoredVideos(Protocol):
 class RecipeBook(Protocol):
     def get(self, dish_id: str) -> SourceRecipe | None: ...
 
+    def ingredient_names(self, dish_id: str) -> list[str] | None:
+        """Original recipe rows in display order, without fetching video metadata."""
+        ...
+
     def video_id(self, dish_id: str) -> str | None:
         """The id of the video the recipe was written from, without any network call."""
         ...

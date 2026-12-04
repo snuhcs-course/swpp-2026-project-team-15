@@ -64,6 +64,7 @@ import com.example.mylittlechef.R
 import com.example.mylittlechef.domain.Availability
 import com.example.mylittlechef.domain.ChangeKind
 import com.example.mylittlechef.domain.Dish
+import com.example.mylittlechef.domain.missingIngredientSummary
 import com.example.mylittlechef.domain.DishLinks
 import com.example.mylittlechef.domain.DishRecipe
 import com.example.mylittlechef.domain.DishVideo
@@ -154,13 +155,13 @@ fun RecipeDetailScreen(
         title={Text("부족한 재료가 있어요")},
         text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             val missing=stored.ingredients.filter {it.availability==Availability.UNAVAILABLE}.map {it.name}
-            Text(missing.take(3).joinToString(", ")+if(missing.size>3) " 외 ${missing.size-3}개" else "")
+            Text(missingIngredientSummary(dish.name, missing, limit = 3))
             Text("AI 제안을 확인하고 조리할까요?")
         }},
         confirmButton={TextButton(enabled=revision !is ReviseUiState.Loading,
             onClick={
                 confirmMissing=false;showSuggestion=true
-                if(revised==null) onRevise()
+                if (revision !is ReviseUiState.Done || revision.revision is Revision.Failed) onRevise()
                 scope.launch {revisionAnchor.bringIntoView()}
             },modifier=Modifier.testTag("cooking-show-ai")) {
                 Text(if(revision is ReviseUiState.Loading) "제안 만드는 중" else "AI 제안 보기")

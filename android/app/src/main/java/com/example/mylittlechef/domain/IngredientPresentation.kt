@@ -40,12 +40,22 @@ class IngredientPresentationCatalog private constructor(
     // Aliases affect appearance only. Inventory names and deletion keys stay intact.
     fun appearanceFor(name: String): IngredientAppearance {
         val normalized = name.trim()
-        return byName[normalized] ?: byName[DISPLAY_ALIASES[normalized]] ?: FALLBACK
+        val compact = normalized.replace(" ", "")
+        return byName[normalized] ?: byName[compact] ?: byName[DISPLAY_ALIASES[compact]] ?: FALLBACK
     }
 
     companion object {
         private val FALLBACK = IngredientAppearance("other", "generic", "#E2E5E7")
-        private val DISPLAY_ALIASES = mapOf("달걀" to "계란", "후춧가루" to "후추")
+        // Appearance-only matches for the alpha testers’ inventory labels (Codex-assisted).
+        private val DISPLAY_ALIASES = mapOf(
+            "달걀" to "계란", "후춧가루" to "후추",
+            "캔옥수수" to "옥수수통조림", "통조림옥수수" to "옥수수통조림", "옥수수캔" to "옥수수통조림",
+            "삼겹살" to "돼지고기", "다진소고기" to "다진쇠고기",
+            "닭날개" to "닭", "닭고기" to "닭", "냉동닭고기" to "닭",
+            "스리라차" to "토마토소스", "스리라차소스" to "토마토소스",
+            "스리라챠" to "토마토소스", "스리라챠소스" to "토마토소스",
+            "수박" to "사과", "냉동베리" to "건블루베리", "냉동배리" to "건블루베리"
+        )
         val iconKeys: Set<String> = setOf(
             "leafy", "root", "potato", "chili", "fruit_vegetable", "onion", "scallion", "garlic", "sprouts",
             "mushroom", "fruit", "meat", "chicken", "fish", "shrimp", "squid", "seaweed",
