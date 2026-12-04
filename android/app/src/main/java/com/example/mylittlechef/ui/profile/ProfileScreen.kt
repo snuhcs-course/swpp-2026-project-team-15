@@ -151,7 +151,8 @@ fun ProfileContent(
             }
             ProfileItem(
                 onMoreClick = onEditPantryClick,
-                modifier = Modifier.tourAnchor("profile-pantry"),
+                modifier = Modifier.testTag("profile-pantry-row").tourAnchor("profile-pantry"),
+                insetGuideContent = sectionTour?.active == true,
                 title = "기본 재료·조미료",
                 contents = listOf(pantrySummary)
             )
@@ -226,13 +227,15 @@ fun ProfileItem(
     onMoreClick: () -> Unit,
     title: String,
     contents: List<String>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    insetGuideContent: Boolean = false
 )
 {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onMoreClick)
+            .padding(horizontal = if (insetGuideContent) 16.dp else 0.dp)
     )
     {
         Text(

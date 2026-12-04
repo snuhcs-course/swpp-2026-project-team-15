@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import com.example.mylittlechef.R
 import com.example.mylittlechef.domain.Dish
 import com.example.mylittlechef.ui.theme.NicknameAccent
+import com.example.mylittlechef.domain.missingIngredientSummary
 import com.example.mylittlechef.viewmodel.DishUiState
 import com.example.mylittlechef.viewmodel.DishViewModel
 import com.example.mylittlechef.viewmodel.FridgeViewModel
@@ -100,7 +101,8 @@ fun RecipeContent(
     nickname: String = "나",
     previewDishes: List<Dish>? = null
 ) {
-    var selectedTab by rememberSaveable { mutableStateOf(RecipeTab.RECOMMENDED) }
+    var savedTab by rememberSaveable { mutableStateOf(RecipeTab.RECOMMENDED) }
+    val selectedTab = if (LocalSectionTour.current?.active == true) RecipeTab.RECOMMENDED else savedTab
     var showInfo by remember { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
@@ -286,7 +288,7 @@ fun RecipeContent(
         SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
     if(showInfo) AlertDialog(onDismissRequest={showInfo=false},title={Text("레시피 안내")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("냉장고 재료로 만들 수 있는 요리를 골랐어요. 카드의 부족한 재료는 요리의 핵심 재료 기준이에요.")
+        Text("저장된 레시피는 원본 재료와 냉장고를 비교해요. 원본이 없는 요리는 핵심 재료 기준으로 안내해요.")
         Text("카드를 누르면 레시피를 만든 영상과 레시피가 함께 나와요. ‘내 재료로 바꾸기’를 누르면 AI가 레시피를 내 재료에 맞게 고쳐요. 원본은 그대로 남아요.")
         Text("목록 맨 위에서 아래로 당기면 다른 추천을 받아요. 새 후보가 없으면 같은 요리가 나올 수 있어요.")
         Text("재료와 조리법을 직접 확인한 뒤 조리해 주세요.")
@@ -351,26 +353,47 @@ fun RecipeCard(dishes:DishViewModel,dish:Dish,onDishClick:(Dish)->Unit) {
                 }
                 val missing=dish.missing
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(
-                    text = buildAnnotatedString {
-                        when {
-                            !known -> append("재고 조건을 다시 확인해 주세요")
-                            missing.isEmpty() -> append("핵심 재료가 다 있어요")
-                            else -> {
-                                val rest = (missing.size - 2).coerceAtLeast(0)
-                                append("부족한 핵심 재료 ${missing.size}개 · ")
-                                withStyle(SpanStyle(color = Color(0xFF992626))) {
-                                    append(missing.take(2).joinToString(", "))
+                    Text(
+                        text = buildAnnotatedString {
+                            when {
+                                !known -> append("재고 조건을 다시 확인해 주세요")
+                                missing.isEmpty() -> {
+                                    append(
+                                        if (dish.hasRecipe) "부족한 재료가 없어요"
+                                        else "핵심 재료가 다 있어요"
+                                    )
                                 }
-                                if (rest > 0) append(" 외 ${rest}개")
+                                else -> {
+                                    val label =
+                                        if (dish.hasRecipe) "부족한 재료" else "부족한 핵심 재료"
+                                    val rest = (missing.size - 2).coerceAtLeast(0)
+
+                                    append("$label ${missing.size}개 · ")
+                                    withStyle(SpanStyle(color = Color(0xFF992626))) {
+                                        append(missing.take(2).joinToString(", "))
+                                    }
+                                    if (rest > 0) append(" 외 ${rest}개")
+                                }
                             }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("recipe-missing-${dish.id}"),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                        color = if (known && missing.isNotEmpty()) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
                         }
-                    },
-                    modifier=Modifier.weight(1f).testTag("recipe-missing-${dish.id}"),
-                    style=MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                    color=MaterialTheme.colorScheme.primary
-                )
-                    Icon(painterResource(R.drawable.ic_more),contentDescription=null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(12.dp))
+                    )
+                    IconButton(onClick = { onDishClick(dish) }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_more),
+                            contentDescription = "more",
+                            modifier = Modifier.size(12.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }

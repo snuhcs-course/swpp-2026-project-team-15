@@ -25,6 +25,7 @@ from app.dishes.revision_check import (
     check_main_kept,
     check_short_mentions,
     identity_missing,
+    names_the_dish,
 )
 from app.dishes.roles import Availability, ChatModel, DishCatalog, RecipeBook
 from app.dishes.schemas import (
@@ -86,7 +87,7 @@ class Reviser:
                 tips=recipe.tips,
             )
             return ReviseResponse(status="revised", revised=same, **base)
-        named = identity_missing(view.name, recipe, status)
+        named = self._missing_namesakes(view, ingredients)
         if named:  # the dish is named after something the user lacks: no model call
             log.info("dish revision: status=refused source=prescreen")
             reason = (
@@ -97,6 +98,25 @@ class Reviser:
             raise DishLLMError(MODEL_NOT_CONFIGURED)
         request = revise_request(recipe, view.name, status, ingredients)
         return self._answer(self.llm, request, recipe, status, ingredients, base, started)
+
+    def _missing_namesakes(self, view: RecipeView, ingredients: list[str]) -> list[str]:
+        named = identity_missing(view.name, view.recipe, view.availability)
+        dish = self.catalog.get(view.dish_id)
+        if named or dish is None:
+            return named
+        # A stored recipe may say 표고버섯 while the dish requires 버섯. Apply the
+        # same directional kind rule to the source and the fridge. Owning another
+        # mushroom leaves the model free to propose that specific substitution.
+        source = self.index.owned([row.name for row in view.recipe.ingredients])
+        owned = self.index.owned(ingredients)
+        return [
+            key
+            for key in dish.key_ingredients
+            if key not in dish.optional
+            and names_the_dish(key, view.name)
+            and self.index.status(key, source) == "owned"
+            and self.index.status(key, owned) == "unavailable"
+        ]
 
     def _answer(
         self,
@@ -142,7 +162,7 @@ class Reviser:
         try:
             revised, changes = check(data, recipe, status, self.index, ingredients)
             check_main_kept(recipe, status, revised, changes)
-            check_short_mentions(recipe, status, revised)
+            check_short_mentions(recipe, status, revised, changes)
         except RefusalNeeded as needed:
             log.info("dish revision: status=refused source=check")
             return ReviseResponse(status="refused", refusal_reason=needed.reason, **base), None
