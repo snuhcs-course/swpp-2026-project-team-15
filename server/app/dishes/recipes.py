@@ -51,6 +51,10 @@ class RecipeStore:
     def get(self, dish_id: str) -> SourceRecipe | None:
         return self._recipes.get(dish_id)
 
+    def ingredient_names(self, dish_id: str) -> list[str] | None:
+        recipe = self._recipes.get(dish_id)
+        return [row.name for row in recipe.ingredients] if recipe is not None else None
+
     def video_id(self, dish_id: str) -> str | None:
         recipe = self._recipes.get(dish_id)
         return recipe.video.id if recipe is not None and recipe.video is not None else None
@@ -95,6 +99,9 @@ class CreditedRecipes:
 
     def video_id(self, dish_id: str) -> str | None:
         return self._recipes.video_id(dish_id)
+
+    def ingredient_names(self, dish_id: str) -> list[str] | None:
+        return self._recipes.ingredient_names(dish_id)
 
     def __contains__(self, dish_id: str) -> bool:
         return dish_id in self._recipes

@@ -248,7 +248,7 @@ private fun FridgeContent(
                 }
             }
             if (!selecting) {
-                Row(Modifier.fillMaxWidth().tourAnchor("fridge-add").padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).tourAnchor("fridge-add"), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = onAddIngredientClick, enabled = controlsEnabled,
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("fridge-photo-add"),
                         shape=RoundedCornerShape(13.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)) {
