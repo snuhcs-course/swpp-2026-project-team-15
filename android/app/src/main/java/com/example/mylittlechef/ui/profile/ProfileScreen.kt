@@ -47,10 +47,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.mylittlechef.R
 import com.example.mylittlechef.model.Preset
-import com.example.mylittlechef.ui.components.TitleText
 import com.example.mylittlechef.ui.theme.DeepGreen
 import com.example.mylittlechef.ui.theme.GreenGray
 import com.example.mylittlechef.viewmodel.FridgeViewModel
@@ -106,26 +107,31 @@ fun ProfileContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(
-                horizontal = 20.dp
-            )
+            .padding(horizontal = 10.dp, vertical = 0.dp)
     )
     {
-        Spacer(Modifier.height(20.dp))
-
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top) {
-            TitleText(text="내 정보",
-                color=MaterialTheme.colorScheme.onBackground,modifier=Modifier.weight(1f))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Text(
+                text = "내 정보",
+                modifier = Modifier.weight(1f),
+                fontSize = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
             AppearancePicker()
         }
         LocalAppearanceSettings.current.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(12.dp))
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState())
         )
         {
@@ -153,7 +159,7 @@ fun ProfileContent(
             ProfileItem(onMoreClick = { if(sectionTour!=null) sectionTour.launch() else showGuide = true }, title = "사용 안내", contents = listOf("화면을 보며 앱 둘러보기"))
 
             if (usageData != null) {
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(12.dp))
                 UsageDataSwitch(usageData)
             }
 
@@ -183,7 +189,7 @@ private fun DataResetSection(dataReset: DataResetViewModel, onDone: () -> Unit) 
     Text(text = "데이터 초기화", style = MaterialTheme.typography.titleMedium)
     Text(
         text = DataResetCopy.SUMMARY,
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.padding(vertical = 4.dp)
     )
     dataReset.error?.let {
@@ -194,7 +200,7 @@ private fun DataResetSection(dataReset: DataResetViewModel, onDone: () -> Unit) 
         enabled = !dataReset.isResetting,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
         modifier = Modifier.testTag("reset-data")
-    ) { Text(if (dataReset.isResetting) "초기화하고 있어요" else "데이터 초기화") }
+    ) { Text(if (dataReset.isResetting) "초기화하고 있어요" else "데이터 초기화", style = MaterialTheme.typography.bodyLarge) }
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
@@ -234,8 +240,10 @@ fun ProfileItem(
     {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
         )
+
+        Spacer(Modifier.height(6.dp))
 
         Row(
             modifier = Modifier
@@ -245,7 +253,7 @@ fun ProfileItem(
         {
             Text(
                 text = contents.joinToString(", "),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier
                     .weight(1f),
                 textAlign = TextAlign.Left

@@ -16,13 +16,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.awaitCancellation
+import androidx.activity.compose.BackHandler
 import com.example.mylittlechef.ui.help.LocalSectionTour
 import com.example.mylittlechef.ui.help.tourAnchor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -42,18 +43,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mylittlechef.R
 import com.example.mylittlechef.domain.Dish
+import com.example.mylittlechef.ui.theme.AccentRed
+import com.example.mylittlechef.ui.theme.NicknameAccent
 import com.example.mylittlechef.domain.missingIngredientSummary
 import com.example.mylittlechef.viewmodel.DishUiState
 import com.example.mylittlechef.viewmodel.DishViewModel
@@ -62,7 +73,14 @@ import com.example.mylittlechef.viewmodel.FridgeViewModel
 enum class RecipeTab { RECOMMENDED, LIKE }
 
 @Composable
-fun RecipeScreen(fridge: FridgeViewModel, dishes: DishViewModel, onDishClick: (Dish) -> Unit, modifier: Modifier = Modifier, active:Boolean=true) {
+fun RecipeScreen(
+    fridge: FridgeViewModel,
+    dishes: DishViewModel,
+    onDishClick: (Dish) -> Unit,
+    modifier: Modifier = Modifier,
+    active: Boolean = true,
+    nickname: String = "나"
+) {
     val names = fridge.ingredients.map { it.name }
     val tourActive=LocalSectionTour.current?.active == true
     val owner=LocalLifecycleOwner.current
@@ -72,19 +90,39 @@ fun RecipeScreen(fridge: FridgeViewModel, dishes: DishViewModel, onDishClick: (D
             awaitCancellation()
         }
     }
-    RecipeContent(dishes, onDishClick, modifier)
+    RecipeContent(dishes, onDishClick, modifier, nickname)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RecipeContent(dishes: DishViewModel, onDishClick: (Dish) -> Unit, modifier: Modifier = Modifier) {
+fun RecipeContent(
+    dishes: DishViewModel,
+    onDishClick: (Dish) -> Unit,
+    modifier: Modifier = Modifier,
+    nickname: String = "나",
+    previewDishes: List<Dish>? = null
+) {
     var savedTab by rememberSaveable { mutableStateOf(RecipeTab.RECOMMENDED) }
     val selectedTab = if (LocalSectionTour.current?.active == true) RecipeTab.RECOMMENDED else savedTab
     var showInfo by remember { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     val keyboard=LocalSoftwareKeyboardController.current
+    val focusManager=LocalFocusManager.current
+    var searchFocused by remember { mutableStateOf(false) }
+    val searchActive = searchFocused || searchText.isNotBlank() || query.isNotBlank()
+    BackHandler(enabled = searchActive) {
+        searchText = ""
+        query = ""
+        keyboard?.hide()
+        focusManager.clearFocus(force = true)
+    }
     val search={ keyboard?.hide(); query=searchText }
+    val searchBackground = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+        Color(0xFFF2F2F7)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
     val snackbar=remember {SnackbarHostState()}
     val pullState=rememberPullToRefreshState()
     val feedback=dishes.refreshFeedback
@@ -94,44 +132,108 @@ fun RecipeContent(dishes: DishViewModel, onDishClick: (Dish) -> Unit, modifier: 
             dishes.consumeRefreshFeedback(it.id)
         }
     }
-    val state=dishes.state
+    val state = previewDishes?.let { sample ->
+        if (sample.isEmpty()) DishUiState.EmptyFridge else DishUiState.Success(sample, "preview")
+    } ?: dishes.state
     val loading=state is DishUiState.Loading
     val error=(state as? DishUiState.Error)?.message
     val visible=when(selectedTab) {
-        RecipeTab.RECOMMENDED -> dishes.visibleSuggestions(query)
-        RecipeTab.LIKE -> dishes.favoriteDishes()
+        RecipeTab.RECOMMENDED -> previewDishes ?: dishes.visibleSuggestions(query)
+        RecipeTab.LIKE -> dishes.favoriteDishes().filter {
+            query.isBlank() || it.name.contains(query.trim(), ignoreCase = true)
+        }
     }
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start=20.dp,end=12.dp,top=12.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("오늘의 레시피",style=MaterialTheme.typography.titleLarge,fontSize=22.sp)
-                    Text("우리 집 재료에서 시작하는 한 끼",style=MaterialTheme.typography.bodySmall,
-                        color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=5.dp))
-                }
-                IconButton(onClick={showInfo=true},modifier=Modifier.testTag("recipe-info").semantics { contentDescription="레시피 안내" }) {
-                    Icon(painterResource(R.drawable.ic_ui_info),contentDescription=null,modifier=Modifier.size(22.dp))
+        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 0.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = NicknameAccent)) { append(nickname) }
+                        append(" 님을 위한 레시피")
+                    },
+                    modifier = Modifier.weight(1f),
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable(onClick = { showInfo = true }, role = Role.Button)
+                        .testTag("recipe-info")
+                        .semantics { contentDescription = "레시피 안내" },
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_ui_info),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
-            if(selectedTab==RecipeTab.RECOMMENDED) {
-                OutlinedTextField(searchText,{searchText=it.take(100); if(it.isBlank()) query=""},singleLine=true,
-                    placeholder={Text("레시피 이름 검색",style=MaterialTheme.typography.bodyMedium)},
-                    leadingIcon={Icon(painterResource(R.drawable.ic_ui_search),contentDescription=null,modifier=Modifier.size(20.dp))},
-                    trailingIcon={IconButton(onClick={search()},modifier=Modifier.testTag("recipe-search-submit")) {
-                        Text("검색",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
-                    }},shape=RoundedCornerShape(13.dp),
-                    modifier=Modifier.fillMaxWidth().padding(horizontal=20.dp).testTag("recipe-search").tourAnchor("recipe-browse"),
-                    colors=OutlinedTextFieldDefaults.colors(unfocusedContainerColor=MaterialTheme.colorScheme.surfaceVariant,
-                        unfocusedBorderColor=MaterialTheme.colorScheme.outlineVariant),
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(searchText,{searchText=it.take(100); if(it.isBlank()) query=""},singleLine=true,
+                    placeholder={Text("레시피 검색",style=MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                        color=Color(0xFFC7C7CC))},
+                    leadingIcon={Icon(
+                        painterResource(R.drawable.ic_ui_search),
+                        contentDescription=null,
+                        modifier=Modifier.padding(start=8.dp).size(20.dp)
+                    )},
+                    trailingIcon={
+                        if (searchActive) IconButton(
+                            onClick = { searchText = ""; query = "" },
+                            modifier = Modifier.testTag("recipe-search-clear")
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_ui_close),
+                                contentDescription = "검색어 지우기",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    },shape=RoundedCornerShape(24.dp),
+                    modifier=Modifier.fillMaxWidth().padding(horizontal=15.dp)
+                        .onFocusChanged { searchFocused = it.isFocused }
+                        .testTag("recipe-search").tourAnchor("recipe-browse"),
+                    textStyle=MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                    colors=OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor=Color.Transparent,
+                        unfocusedContainerColor=searchBackground,
+                        disabledContainerColor=searchBackground,
+                        focusedBorderColor=MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor=Color.Transparent,
+                        disabledBorderColor=Color.Transparent
+                    ),
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={search()}))
-            }
+            Spacer(Modifier.height(7.dp))
+            Column(Modifier.weight(1f).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).horizontalScroll(rememberScrollState())) {
                 listOf(RecipeTab.RECOMMENDED to "추천",RecipeTab.LIKE to "즐겨찾기").forEach { (tab,label) ->
+                    val selected = selectedTab == tab
                     Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                        TextButton(onClick={savedTab=tab},modifier=Modifier.testTag("recipe-tab-${tab.name}")) { Text(label,style=MaterialTheme.typography.labelMedium,
-                            color=if(selectedTab==tab) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant) }
-                        HorizontalDivider(Modifier.width(if(tab==RecipeTab.LIKE) 64.dp else 48.dp),thickness=2.dp,
-                            color=if(selectedTab==tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background)
+                        Box(
+                            modifier = Modifier
+                                .height(48.dp)
+                                .selectable(selected = selected, role = Role.Tab) { savedTab = tab }
+                                .padding(start = 8.dp, end = 8.dp, bottom = 4.dp)
+                                .testTag("recipe-tab-${tab.name}"),
+                            contentAlignment = Alignment.BottomCenter
+                        ) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Light
+                                ),
+                                color = if (selected) MaterialTheme.colorScheme.onSurface
+                                else Color(0xFFC7C7CC)
+                            )
+                        }
+                        HorizontalDivider(Modifier.width(if(tab==RecipeTab.LIKE) 56.dp else 32.dp),thickness=2.dp,
+                            color=if(selected) NicknameAccent else MaterialTheme.colorScheme.background)
                     }
                 }
             }
@@ -145,12 +247,10 @@ fun RecipeContent(dishes: DishViewModel, onDishClick: (Dish) -> Unit, modifier: 
                 Text(message,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
                 TextButton(onClick=dishes::retry) {Text("다시 시도")}
             } }
-            if(selectedTab==RecipeTab.RECOMMENDED) {
-                if(query.isNotBlank()) Text("불러온 목록에서 검색해요.",Modifier.padding(horizontal=20.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                if(!loading && dishes.lastHidden!=null) Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Text("이번 목록에서 숨겼어요.",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
-                    TextButton(onClick=dishes::undoHide) {Text("실행 취소")}
-                }
+            if(query.isNotBlank()) Text("현재 목록에서 검색해요.",Modifier.padding(horizontal=20.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if(selectedTab==RecipeTab.RECOMMENDED && !loading && dishes.lastHidden!=null) Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text("이번 목록에서 숨겼어요.",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
+                TextButton(onClick=dishes::undoHide) {Text("실행 취소")}
             }
             Box(Modifier.weight(1f).fillMaxWidth().testTag("recipe-list-content")) {
                 val results:@Composable BoxScope.()->Unit = {
@@ -162,7 +262,8 @@ fun RecipeContent(dishes: DishViewModel, onDishClick: (Dish) -> Unit, modifier: 
                     } else if(error==null&&visible.isEmpty()) {
                         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),contentAlignment=Alignment.Center) {
                             Text(when {
-                                selectedTab==RecipeTab.LIKE -> "즐겨찾기한 레시피가 없어요."
+                                selectedTab==RecipeTab.LIKE && query.isBlank() -> "즐겨찾기한 레시피가 없어요."
+                                query.isNotBlank() -> "검색 조건에 맞는 레시피가 없어요."
                                 state is DishUiState.EmptyFridge -> "냉장고에 재료를 넣으면 만들 수 있는 요리를 보여 드려요."
                                 state is DishUiState.NoMatch -> "지금 재료로 만들 수 있는 요리를 찾지 못했어요."
                                 else -> "검색 조건에 맞는 레시피가 없어요."
@@ -182,6 +283,7 @@ fun RecipeContent(dishes: DishViewModel, onDishClick: (Dish) -> Unit, modifier: 
                             state=pullState,isRefreshing=false,modifier=Modifier.align(Alignment.TopCenter))},
                         content=results)
                 } else Box(Modifier.fillMaxSize(),content=results)
+            }
             }
         }
         SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter).padding(16.dp))
@@ -228,32 +330,65 @@ fun RecipeCard(dishes:DishViewModel,dish:Dish,onDishClick:(Dish)->Unit) {
     val liked=dishes.isFavorite(dish.id)
     val known=dishes.isSuggested(dish.id)
     Surface(Modifier.fillMaxWidth().testTag("recipe-card-${dish.id}").clickable(role=Role.Button,onClickLabel="영상과 레시피 보기"){onDishClick(dish)},
-        shape=RecipeUiDefaults.CardShape,border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant),color=MaterialTheme.colorScheme.surface) {
+        shape=RecipeUiDefaults.CardShape,
+        color=if(MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFFF2F2F7) else MaterialTheme.colorScheme.surfaceVariant) {
         Column {
             Box {
                 RecipeImage(dish.name,dish.thumbnailUrl,Modifier.fillMaxWidth().aspectRatio(2f).testTag("recipe-image-${dish.id}"),playMark=true)
                 Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface.copy(alpha=.94f),modifier=Modifier.align(Alignment.TopEnd).padding(10.dp)) {
                     IconButton(onClick={dishes.toggleFavorite(dish)},modifier=Modifier.testTag("recipe-bookmark-${dish.id}")) {
                         Icon(painterResource(if(liked)R.drawable.ic_ui_heart_filled else R.drawable.ic_ui_heart),
-                            contentDescription=if(liked)"즐겨찾기 해제" else "즐겨찾기 추가",tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(22.dp))
+                            contentDescription=if(liked)"즐겨찾기 해제" else "즐겨찾기 추가",
+                            tint=if(liked) AccentRed else MaterialTheme.colorScheme.primary,
+                            modifier=Modifier.size(22.dp))
                     }
                 }
             }
-            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 19.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Text(dish.name,Modifier.weight(1f),fontSize=18.sp,style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    Text(dish.name,Modifier.weight(1f),fontSize=18.sp,
+                        style=MaterialTheme.typography.titleMedium.copy(fontWeight=FontWeight.SemiBold),
+                        color=MaterialTheme.colorScheme.primary,maxLines=2,overflow=TextOverflow.Ellipsis)
                     if(dish.category.isNotBlank()) {Spacer(Modifier.width(10.dp))
-                        Text(dish.category,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                        Text(dish.category,style=MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),color=MaterialTheme.colorScheme.primary)}
                 }
                 val missing=dish.missing
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(if(!known)"재고 조건을 다시 확인해 주세요" else if(missing.isEmpty()) {
-                    if (dish.hasRecipe) "부족한 재료가 없어요" else "핵심 재료가 다 있어요"
-                } else {
-                    val label = if (dish.hasRecipe) "부족한 재료" else "부족한 핵심 재료"
-                    "$label ${missing.size}개 · ${missingIngredientSummary(dish.name, missing, limit = 2)}"
-                },modifier=Modifier.weight(1f).testTag("recipe-missing-${dish.id}"),style=MaterialTheme.typography.bodySmall,color=if(known&&missing.isNotEmpty())MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                    IconButton(onClick={onDishClick(dish)}) {Icon(painterResource(R.drawable.ic_more),contentDescription="more",modifier=Modifier.size(16.dp))}
+                    Text(
+                        text = buildAnnotatedString {
+                            when {
+                                !known -> append("재고 조건을 다시 확인해 주세요")
+                                missing.isEmpty() -> {
+                                    append(
+                                        if (dish.hasRecipe) "부족한 재료가 없어요"
+                                        else "핵심 재료가 다 있어요"
+                                    )
+                                }
+                                else -> {
+                                    val label =
+                                        if (dish.hasRecipe) "부족한 재료" else "부족한 핵심 재료"
+                                    val rest = (missing.size - 2).coerceAtLeast(0)
+
+                                    append("$label ${missing.size}개 · ")
+                                    withStyle(SpanStyle(color = AccentRed)) {
+                                        append(missing.take(2).joinToString(", "))
+                                    }
+                                    if (rest > 0) append(" 외 ${rest}개")
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("recipe-missing-${dish.id}"),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Icon(
+                        painter = painterResource(R.drawable.ic_more),
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }

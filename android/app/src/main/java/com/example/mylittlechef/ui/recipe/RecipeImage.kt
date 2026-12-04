@@ -13,10 +13,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -25,10 +27,15 @@ import com.example.mylittlechef.R
 @Composable fun RecipeImage(name:String,imageUrl:String?,modifier:Modifier=Modifier,playMark:Boolean=false) {
     val context=LocalContext.current
     var loaded by remember(imageUrl){mutableStateOf(false)}
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant),contentAlignment=Alignment.Center) {
+    val placeholderBackground = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+        Color(0xFFF2F2F7)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    Box(modifier.background(placeholderBackground),contentAlignment=Alignment.Center) {
         if(!loaded) Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ic_recipe),contentDescription=null,modifier=Modifier.size(32.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("요리 사진 준비 중",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(painterResource(R.drawable.ic_recipe),contentDescription=null,modifier=Modifier.size(32.dp),tint=Color(0xFFC7C7CC))
+            Text("요리 사진 준비 중",style=MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),color=Color(0xFFC7C7CC))
         }
         imageUrl?.let{url->AsyncImage(model=remember(context,url){ImageRequest.Builder(context).data(url).crossfade(180).build()},
             contentDescription=name,contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize(),onSuccess={loaded=true},onError={loaded=false})}
