@@ -216,7 +216,7 @@ fun RecipeContent(
                         Box(
                             modifier = Modifier
                                 .height(48.dp)
-                                .selectable(selected = selected, role = Role.Tab) { selectedTab = tab }
+                                .selectable(selected = selected, role = Role.Tab) { savedTab = tab }
                                 .padding(start = 8.dp, end = 8.dp, bottom = 4.dp)
                                 .testTag("recipe-tab-${tab.name}"),
                             contentAlignment = Alignment.BottomCenter
