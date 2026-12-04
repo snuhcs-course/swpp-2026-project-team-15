@@ -11,6 +11,13 @@ val GreenGray: Color
 val DeepGreen: Color
     @Composable get() = MaterialTheme.colorScheme.primary
 
+val AccentRed: Color
+    @Composable get() = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+        Color(0xFF992626)
+    } else {
+        Color(0xFFFF7A70)
+    }
+
 val NicknameAccent: Color
     @Composable get() = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
         Color(0xFF00614F)

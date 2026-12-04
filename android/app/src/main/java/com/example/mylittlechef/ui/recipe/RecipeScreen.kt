@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mylittlechef.R
 import com.example.mylittlechef.domain.Dish
+import com.example.mylittlechef.ui.theme.AccentRed
 import com.example.mylittlechef.ui.theme.NicknameAccent
 import com.example.mylittlechef.domain.missingIngredientSummary
 import com.example.mylittlechef.viewmodel.DishUiState
@@ -338,7 +339,7 @@ fun RecipeCard(dishes:DishViewModel,dish:Dish,onDishClick:(Dish)->Unit) {
                     IconButton(onClick={dishes.toggleFavorite(dish)},modifier=Modifier.testTag("recipe-bookmark-${dish.id}")) {
                         Icon(painterResource(if(liked)R.drawable.ic_ui_heart_filled else R.drawable.ic_ui_heart),
                             contentDescription=if(liked)"즐겨찾기 해제" else "즐겨찾기 추가",
-                            tint=if(liked) Color(0xFF992626) else MaterialTheme.colorScheme.primary,
+                            tint=if(liked) AccentRed else MaterialTheme.colorScheme.primary,
                             modifier=Modifier.size(22.dp))
                     }
                 }
@@ -369,7 +370,7 @@ fun RecipeCard(dishes:DishViewModel,dish:Dish,onDishClick:(Dish)->Unit) {
                                     val rest = (missing.size - 2).coerceAtLeast(0)
 
                                     append("$label ${missing.size}개 · ")
-                                    withStyle(SpanStyle(color = Color(0xFF992626))) {
+                                    withStyle(SpanStyle(color = AccentRed)) {
                                         append(missing.take(2).joinToString(", "))
                                     }
                                     if (rest > 0) append(" 외 ${rest}개")
@@ -380,20 +381,14 @@ fun RecipeCard(dishes:DishViewModel,dish:Dish,onDishClick:(Dish)->Unit) {
                             .weight(1f)
                             .testTag("recipe-missing-${dish.id}"),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                        color = if (known && missing.isNotEmpty()) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        }
+                        color = MaterialTheme.colorScheme.primary
                     )
-                    IconButton(onClick = { onDishClick(dish) }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_more),
-                            contentDescription = "more",
-                            modifier = Modifier.size(12.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    Icon(
+                        painter = painterResource(R.drawable.ic_more),
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
