@@ -2,6 +2,8 @@
 
 # Modified by Codex (GPT-6.1 Sol), 2026-11-28; reviewed by Soohyun An
 # Changes: use binary A-E scoring
+# Modified by Codex (GPT-6.1 Sol), 2026-12-10; human review pending.
+# Changes: select research Judge provider and optionally save exclusive call evidence.
 """Offline-first semantic Judge for one completed Revision observation."""
 
 from __future__ import annotations
@@ -16,6 +18,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
+from app.dishes.errors import DishLLMError
+from app.dishes.llm import DEFAULT_MODEL, DishLLM
+from app.dishes.schemas import ReviseResponse
 from dotenv import load_dotenv
 from pydantic import (
     BaseModel,
@@ -26,11 +31,15 @@ from pydantic import (
     model_validator,
 )
 
-from app.dishes.errors import DishLLMError
-from app.dishes.llm import DEFAULT_MODEL, DishLLM
-from app.dishes.schemas import ReviseResponse
-
 from .contract import Observation, validate_artifact
+from .judge_providers import (
+    GeminiJudge,
+    OpenAIJudge,
+    OpenRouterEvidenceTransport,
+    ProviderOutputError,
+    ProviderTokenLimitError,
+    save_json,
+)
 
 RUBRIC_ID = "revision-evaluation-a-e/2026-11-27"
 JUDGMENT_SCHEMA_ID = "revision-evaluation-judgment/v3"
@@ -192,7 +201,11 @@ def _build_payload(observation: Observation) -> tuple[dict[str, Any], bool, bool
         # "Actual change" is deterministic structural inequality, not a semantic culinary
         # judgment. Differences in the compared text, list order, or step numbering count.
         actual_change = comparable_original != comparable_revised
-        return payload, actual_change, any(change.reason.strip() for change in response.changes)
+        return (
+            payload,
+            actual_change,
+            any(change.reason.strip() for change in response.changes),
+        )
 
     reason = response.refusal_reason
     payload["result"] = {"status": "refused", "reason": reason}
@@ -205,7 +218,13 @@ def prepare_observation(path: Path) -> PreparedJudgment:
         source_bytes = path.read_bytes()
         raw = json.loads(source_bytes)
         artifact = validate_artifact(raw)
-    except (OSError, json.JSONDecodeError, ValidationError, TypeError, ValueError) as exc:
+    except (
+        OSError,
+        json.JSONDecodeError,
+        ValidationError,
+        TypeError,
+        ValueError,
+    ) as exc:
         raise JudgeInputError("invalid observation") from exc
     if not isinstance(artifact, Observation):
         raise JudgeInputError("artifact is not an observation")
@@ -339,8 +358,59 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Judge one Revision observation")
     parser.add_argument("observation", type=Path)
     parser.add_argument("--allow-live-api", action="store_true")
-    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument(
+        "--provider", choices=("openrouter", "gemini", "openai"), default="openrouter"
+    )
+    parser.add_argument("--model")
+    parser.add_argument("--output-dir", type=Path)
     return parser
+
+
+def _provider_model(provider: str, key: str, model: str, directory: Path | None) -> Any:
+    """Construct only the selected provider, with no cross-provider fallback."""
+    if provider == "gemini":
+        return GeminiJudge(key, model, directory)
+    if provider == "openai":
+        return OpenAIJudge(key, model, directory)
+    if directory is None:
+        return DishLLM(key, model)
+    return DishLLM(key, model, transport=OpenRouterEvidenceTransport(directory))
+
+
+def _provider_configuration(provider: str, explicit_model: str | None) -> tuple[str, str]:
+    """Resolve selected-provider credentials/model without inspecting other providers."""
+    key_name = {
+        "openrouter": "OPENROUTER_API_KEY",
+        "gemini": "GEMINI_API_KEY",
+        "openai": "OPENAI_API_KEY",
+    }[provider]
+    key = os.environ.get(key_name, "")
+    if not key.strip():
+        raise JudgeInputError("selected Judge credential is unavailable")
+    model = (
+        explicit_model
+        if explicit_model is not None
+        else (
+            DEFAULT_MODEL
+            if provider == "openrouter"
+            else os.environ.get("GEMINI_MODEL" if provider == "gemini" else "OPENAI_MODEL", "")
+        )
+    )
+    if not model.strip():
+        raise JudgeInputError("selected Judge model is unavailable")
+    return key, model
+
+
+def _source_evidence(prepared: PreparedJudgment, observation: Path, provider: str | None) -> dict:
+    """Record immutable source/prompt identity without a credential or Human label."""
+    return {
+        "observation": str(observation.resolve()),
+        "source_sha256": prepared.source_sha256,
+        "rubric_id": RUBRIC_ID,
+        "prompt_sha256": PROMPT_SHA256,
+        "artifact_schema": JUDGMENT_SCHEMA_ID,
+        "provider": provider,
+    }
 
 
 def main(
@@ -350,6 +420,7 @@ def main(
 ) -> int:
     """Print an offline preview by default or one linked live judgment when authorized."""
     args = _parser().parse_args(argv)
+    directory: Path | None = None
     try:
         prepared = prepare_observation(args.observation)
         if not args.allow_live_api:
@@ -367,23 +438,66 @@ def main(
                 )
             )
             return 0
+        if args.output_dir is not None:
+            args.output_dir.mkdir(exist_ok=False)
+            directory = args.output_dir
+            save_json(
+                directory,
+                "source.json",
+                _source_evidence(
+                    prepared,
+                    args.observation,
+                    None if _missing_refusal_reason(prepared) else args.provider,
+                ),
+            )
         if _missing_refusal_reason(prepared):
+            if directory is not None:
+                save_json(directory, "invocation.json", {"provider": None, "model": None})
             result = evaluate(prepared, None, None)
         else:
             try:
                 load_dotenv(SERVER_ENV_FILE, override=False)
             except (OSError, UnicodeError) as exc:
                 raise JudgeInputError("could not load live Judge credentials") from exc
-            key = os.environ.get("OPENROUTER_API_KEY", "")
-            if not key.strip():
-                raise JudgeInputError("live Judge requires OPENROUTER_API_KEY")
-            result = evaluate(prepared, model_factory(key, args.model), args.model)
+            key, model_id = _provider_configuration(args.provider, args.model)
+            if directory is not None:
+                save_json(
+                    directory, "invocation.json", {"provider": args.provider, "model": model_id}
+                )
+            model = (
+                model_factory(key, model_id)
+                if args.provider == "openrouter" and directory is None
+                else _provider_model(args.provider, key, model_id, directory)
+            )
+            try:
+                result = evaluate(prepared, model, model_id)
+            finally:
+                # Only the evidence path constructs an owned OpenRouter transport here.
+                if directory is not None and isinstance(model, DishLLM):
+                    model._client.close()
+        if directory is not None:
+            save_json(directory, "judgment.json", result)
+            save_json(directory, "status.json", {"status": "success"})
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except JudgeInputError:
         print("revision Judge rejected the input", file=sys.stderr)
-    except (DishLLMError, OSError):
+        status, failure_code = "error", "input_error"
+    except (OSError, UnicodeError):
         print("revision Judge model call failed", file=sys.stderr)
+        status, failure_code = "error", "storage_error"
+    except ProviderTokenLimitError:
+        print("revision Judge model call failed: token limit", file=sys.stderr)
+        status, failure_code = "error", "token_limit"
+    except DishLLMError:
+        print("revision Judge model call failed", file=sys.stderr)
+        status, failure_code = "error", "model_error"
+    except ProviderOutputError:
+        print(
+            "revision Judge rejected the model output: assistant JSON is invalid",
+            file=sys.stderr,
+        )
+        status, failure_code = "rejected", "output_rejected"
     except JudgeOutputError as exc:
         # These messages are fixed local validation rules, never provider exception text.
         print(f"revision Judge rejected the model output: {exc}", file=sys.stderr)
@@ -400,6 +514,21 @@ def main(
             for error in exc.__cause__.errors(include_input=False):
                 path = ".".join(str(p) if p in allowed else "?" for p in error["loc"])
                 print(f"  {path}: {error['type']}", file=sys.stderr)
+        status, failure_code = "rejected", "output_rejected"
+    except Exception:  # noqa: BLE001 - redact unexpected SDK/provider failures at CLI boundary
+        # SDK adapters must not leak unexpected provider bodies or credentials to stderr.
+        print("revision Judge model call failed", file=sys.stderr)
+        status, failure_code = "error", "model_error"
+    if directory is not None:
+        try:
+            save_json(
+                directory,
+                "status.json",
+                {"status": status, "failure_code": failure_code},
+            )
+        except (OSError, UnicodeError):
+            # A partial directory is retained for inspection, never repaired or overwritten.
+            pass
     return 2
 
 
