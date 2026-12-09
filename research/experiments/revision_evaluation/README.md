@@ -123,12 +123,16 @@ PYTHONPATH=server:research uv run --project server --locked python \
 ```
 
 Add `--allow-live-api --model <model-id>` to evaluate through the existing
-OpenRouter `DishLLM` client. After validating the observation, live mode automatically loads `server/.env`
+OpenRouter `DishLLM` client (the default). For research comparisons, add
+`--provider gemini` or `--provider openai`; there is no automatic fallback.
+After validating the observation, live mode automatically loads `server/.env`
 using the module's location, regardless of the working directory. Existing environment variables
-take precedence (`override=False`). Set `OPENROUTER_API_KEY` in that file or the environment;
-a missing file is allowed, but a missing or blank final key fails before model construction.
-Offline preview does not load the file. Model selection uses `--model` or the existing default;
-`DISH_LLM_MODEL` does not select the Judge model. This research command uses the server dev
+take precedence (`override=False`). Set the selected `OPENROUTER_API_KEY`, `GEMINI_API_KEY`,
+or `OPENAI_API_KEY` in that file or the environment; a missing file is allowed, but a missing
+or blank selected key fails before model construction. Offline preview does not load the file.
+Model selection uses `--model` first, then `GEMINI_MODEL` or `OPENAI_MODEL` for those providers,
+or the existing OpenRouter default. `DISH_LLM_MODEL` does not select the Judge model.
+This research command uses the server dev
 environment, which already includes `python-dotenv`.
 
 For example, with `OPENROUTER_API_KEY` already in `server/.env`, run from the repository root:
@@ -144,6 +148,18 @@ This command can incur provider charges and sends the minimized recipe payload t
 It prints one judgment linked to the exact source-byte hash, rubric, prompt and model, and does not
 modify the observation or publish an aggregate pass/fail result. The client may retry HTTP attempts
 inside that one logical call according to its existing policy.
+Gemini and OpenAI use one non-retried SDK request; provider/model, token-limit and retry
+settings differ, so their raw judgments are not interchangeable measurements. Use a new
+`--output-dir /path/to/new-directory` for paid research calls: it exclusively saves source,
+key-free request, available raw assistant answer/metadata, validated judgment and status.
+If omitted, the historical stdout-only behavior remains. An interrupted/failed directory is
+never repaired or overwritten; inspect it, then choose a fresh directory. No key or raw
+provider error body is saved. This single-observation CLI has no batch-wide attempt cap.
+Evidence splits source/prompt identity (`source.json`), resolved provider/model
+(`invocation.json`), and returned model identity when available (`response-metadata.json`).
+OpenAI token/context limits use the fixed `token_limit` failure code, including an
+incomplete response with `max_output_tokens`; the CLI never retries these failures.
+Consumers must require both a success status and a validated judgment before accepting a run.
 Exception: an otherwise valid refused response whose `refusal_reason` is null, empty or
 whitespace-only is a response defect, not an input error. Code emits A=Fail and B–E=N/A
 without loading credentials or constructing/calling a model, recording `judge_model: null`
