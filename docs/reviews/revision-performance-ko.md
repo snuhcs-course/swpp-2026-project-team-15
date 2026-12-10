@@ -2,6 +2,8 @@
 
 2026-12-10 · 저장된 Runner 결과 재집계
 
+[English version](revision-performance-en.md)
+
 ## 실험 조건
 
 서버 레시피 스냅샷 **128종 × 재료 보유 유형 6개 × 각 1회 = 768건**을 평가했다.
