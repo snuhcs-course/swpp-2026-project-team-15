@@ -1,4 +1,4 @@
-# AI-assisted with Codex (GPT-6.1 Sol), 2026-12-10; human review pending.
+# AI-assisted with Codex (GPT-6.1 Sol), 2026-12-10; reviewed by Soohyun An
 """Mock-only contract checks for provider selection and optional Judge evidence."""
 
 import json

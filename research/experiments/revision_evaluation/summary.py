@@ -1,5 +1,5 @@
 # AI-assisted with Codex, 2026-11-21; reviewed by Soohyun An
-# Cumulative consistency validation added with Codex, 2026-11-21; human review pending.
+# Cumulative consistency validation added with Codex, 2026-11-21; reviewed by Soohyun An
 """Pure v1 summary aggregation over an explicit plan and retained observations."""
 
 import math

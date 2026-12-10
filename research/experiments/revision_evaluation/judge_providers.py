@@ -1,4 +1,4 @@
-# AI-assisted with Codex (GPT-6.1 Sol), 2026-12-10; human review pending.
+# AI-assisted with Codex (GPT-6.1 Sol), 2026-12-10; reviewed by Soohyun An
 """Provider adapters and key-free evidence for the research-only Revision Judge."""
 
 from __future__ import annotations

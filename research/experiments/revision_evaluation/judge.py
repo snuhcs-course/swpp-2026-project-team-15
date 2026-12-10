@@ -2,7 +2,8 @@
 
 # Modified by Codex (GPT-6.1 Sol), 2026-11-28; reviewed by Soohyun An
 # Changes: use binary A-E scoring
-# Modified by Codex (GPT-6.1 Sol), 2026-12-10; human review pending.
+
+# Modified by Codex (GPT-6.1 Sol), 2026-12-10; reviewed by Soohyun An
 # Changes: select research Judge provider and optionally save exclusive call evidence.
 """Offline-first semantic Judge for one completed Revision observation."""
 
