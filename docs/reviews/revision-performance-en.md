@@ -102,5 +102,5 @@ These counts alone do not determine whether or how the validator or model should
 The 197 revised responses are not 197 quality Passes, and the 441 refusals are not
 441 failures. Revision quality and refusal appropriateness require separate A–E
 evaluation. Their combined **638 cases** form the input population for the
-[Gemini quality analysis](revision-quality-gemini-en.md). Judge rejected outputs,
+[Gemini/GPT quality analysis](revision-quality-en.md). Judge rejected outputs,
 N/A, and deferred are not counted as quality Pass labels.
