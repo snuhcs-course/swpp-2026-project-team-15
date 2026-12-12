@@ -1,3 +1,4 @@
+// Alpha tutorial alignment assisted by Codex, 2026-12-04.
 // UAT stage 4 assisted by Codex, 2026-11-24; human review pending.
 // Actual-screen spotlight tour assisted by Codex, 2026-11-19; human review pending.
 package com.example.mylittlechef.ui.help
@@ -54,10 +55,10 @@ fun Modifier.tourAnchor(name: String): Modifier = composed {
 }
 private data class TourStep(val route:String,val anchor:String,val title:String,val body:String)
 private val steps=listOf(
-    TourStep(Routes.FRIDGE,"fridge-add","재료부터 담아볼까요?","직접 입력하거나 사진으로 추가해요. 사진 결과는 확인한 뒤 저장해요."),
-    TourStep(Routes.FRIDGE,"fridge-manage","냉장고를 가볍게 정리해요","관리를 누르거나 재료를 길게 눌러 여러 개를 선택해요. 길게 누른 뒤 쓸어 선택하고, 삭제 후 실행 취소도 할 수 있어요."),
-    TourStep(Routes.RECIPE,"recipe-browse","오늘의 한 끼를 찾아요","목록에서 요리를 고르면 재료와 조리법을 볼 수 있어요. 상세에서 복사하거나 ‘조리 시작’으로 한 단계씩 확인해요. AI 제안은 직접 요청할 때 만들어요."),
-    TourStep(Routes.PROFILE,"profile-pantry","내게 맞는 설정을 모아뒀어요","기본 재료·조미료와 화면 모드를 설정해요. 사용 안내에서 다시 둘러볼 수 있어요.")
+    TourStep(Routes.FRIDGE, "fridge-add", "재료 추가", "재료를 직접 입력하거나 사진으로 추가해요. 사진으로 찾은 재료는 확인한 뒤 저장해요."),
+    TourStep(Routes.FRIDGE, "fridge-manage", "냉장고 관리", "관리를 눌러 정리할 재료를 선택해요. 여러 개를 한 번에 삭제할 수 있어요."),
+    TourStep(Routes.RECIPE, "recipe-browse", "요리 검색", "찾고 싶은 요리 이름을 입력해요."),
+    TourStep(Routes.PROFILE, "profile-pantry", "기본 재료·조미료 설정", "집에 있는 기본 재료와 조미료는 여기서 다시 선택해요.")
 )
 @Composable
 fun SectionTourHost(repository: SectionTourRepository, currentRoute: String?, navigate: (String)->Unit, automaticEnabled: Boolean = true, navigationReady: Boolean = true,
@@ -75,8 +76,13 @@ fun SectionTourHost(repository: SectionTourRepository, currentRoute: String?, na
     LaunchedEffect(step,returning) { if(step in steps.indices && !returning) navigate(steps[step].route) }
     val currentStep=steps.getOrNull(step)
     val reveal=currentStep?.let {anchors.reveal[it.anchor]}
-    LaunchedEffect(step,currentRoute,reveal) {
-        if(currentStep!=null && currentRoute==currentStep.route) reveal?.bringIntoView()
+    var revealed by remember(step, currentRoute, reveal, navigationReady) { mutableStateOf(false) }
+    LaunchedEffect(step, currentRoute, reveal, navigationReady) {
+        if (navigationReady && currentRoute == currentStep?.route && reveal != null) {
+            reveal.bringIntoView()
+            withFrameNanos { }
+            revealed = true
+        }
     }
     fun finish() {
         if(!saving) {saving=true;error=false}
@@ -102,7 +108,7 @@ fun SectionTourHost(repository: SectionTourRepository, currentRoute: String?, na
                 val item=steps[step]
                 val density=LocalDensity.current
                 val view=LocalView.current
-                val anchor=if(currentRoute==item.route) anchors.bounds[item.anchor] else null
+                val anchor=if(revealed && currentRoute==item.route) anchors.bounds[item.anchor] else null
                 val target=anchor?.translate(-origin.x,-origin.y)?.takeIf {it.width>0 && it.height>0}
                 BoxWithConstraints(Modifier.fillMaxSize().testTag("section-tour").clickable(indication=null,
                     interactionSource=remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {}) {
@@ -110,10 +116,19 @@ fun SectionTourHost(repository: SectionTourRepository, currentRoute: String?, na
                         val mask=Path().apply {
                             fillType=PathFillType.EvenOdd
                             addRect(Rect(0f,0f,size.width,size.height))
-                            target?.let { addRoundRect(androidx.compose.ui.geometry.RoundRect(it.inflate(5.dp.toPx()),CornerRadius(14.dp.toPx()))) }
+                            target?.let { addRoundRect(androidx.compose.ui.geometry.RoundRect(it,CornerRadius(12.dp.toPx()))) }
                         }
                         drawPath(mask,Color.Black.copy(alpha=.68f))
-                        target?.let { drawRoundRect(Color.White,it.topLeft,it.size,CornerRadius(12.dp.toPx()),style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx())) }
+                        target?.let {
+                            // Keep the profile outline inside the same horizontal margins as its callout.
+                            val outline = if (item.anchor == "profile-pantry") it.deflate(1.dp.toPx()) else it
+                            drawRoundRect(Color.White, outline.topLeft, outline.size, CornerRadius(12.dp.toPx()),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                        }
+                    }
+                    // Keep the overlay modal during navigation. An absent control can be skipped.
+                    if (target == null && (reveal != null || !navigationReady || currentRoute != item.route)) {
+                        return@BoxWithConstraints
                     }
                     val height=with(density){maxHeight.toPx()}
                     val top=(WindowInsets.safeDrawing.getTop(density)-origin.y).coerceIn(0f,height)
@@ -134,8 +149,10 @@ fun SectionTourHost(repository: SectionTourRepository, currentRoute: String?, na
                         Column(Modifier.verticalScroll(cardScroll).testTag("tour-callout-scroll").padding(16.dp),
                             verticalArrangement=Arrangement.spacedBy(10.dp)) {
                             Text("앱 둘러보기  ${step+1}/${steps.size}",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
-                            Text(item.title,style=MaterialTheme.typography.titleLarge)
-                            Text(item.body,style=MaterialTheme.typography.bodyMedium)
+                            if (target != null) {
+                                Text(item.title, style=MaterialTheme.typography.titleLarge)
+                                Text(item.body, style=MaterialTheme.typography.bodyMedium)
+                            }
                             if(error) Text("안내 완료를 저장하지 못했어요. 다시 눌러 주세요.",color=MaterialTheme.colorScheme.error)
                             FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
                                 verticalArrangement=Arrangement.spacedBy(4.dp)) {

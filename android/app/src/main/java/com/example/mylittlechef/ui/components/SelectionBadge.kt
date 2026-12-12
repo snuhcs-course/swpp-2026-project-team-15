@@ -31,24 +31,26 @@ import androidx.compose.ui.unit.dp
 fun SelectionBadge(
     name: String, @DrawableRes resource: Int, background: Color,
     selected: Boolean = false, modifier: Modifier = Modifier,
-    size: Dp = 36.dp, shape: Shape = CircleShape, iconTag: String? = null
+    size: Dp = 36.dp, shape: Shape = CircleShape, iconTag: String? = null,
+    iconTint: Color = Color(0xFF172C25),
+    keepBackgroundWhenSelected: Boolean = false
 ) {
     val color by animateColorAsState(
-        if (selected) lerp(background, Color.Black, .18f) else background,
+        if (selected && !keepBackgroundWhenSelected) lerp(background, Color.Black, .18f) else background,
         tween(140), label = "selection-background"
     )
     Box(modifier.size(size).clip(shape).background(color).semantics { contentDescription = name },
         contentAlignment = Alignment.Center) {
         Crossfade(selected, animationSpec = tween(130), label = "selection-check") { checked ->
             if (checked) Canvas(Modifier.size(size * .72f).testTag("selected-icon-$name")) {
-                val ink = Color(0xFF172C25)
+                val ink = iconTint
                 drawLine(ink, Offset(this.size.width*.19f,this.size.height*.52f),
                     Offset(this.size.width*.43f,this.size.height*.75f), strokeWidth=this.size.width*.10f,cap=StrokeCap.Round)
                 drawLine(ink, Offset(this.size.width*.43f,this.size.height*.75f),
                     Offset(this.size.width*.83f,this.size.height*.25f), strokeWidth=this.size.width*.10f,cap=StrokeCap.Round)
             } else Icon(painterResource(resource), null,
                 Modifier.size(size * .82f).then(if(iconTag!=null) Modifier.testTag(iconTag) else Modifier),
-                tint = Color(0xFF172C25))
+                tint = iconTint)
         }
     }
 }

@@ -51,7 +51,20 @@ class DishService:
         data = self.llm.complete(
             request.system, request.user, request.name, request.schema, request.max_tokens
         )
-        dishes = fewest_missing_first(check_suggest(data, self.catalog, self.recipes, choices))
+        dishes = check_suggest(data, self.catalog, self.recipes, choices)
+        if self.names is not None:
+            owned = self.names.owned(ingredients)
+            for dish in dishes:
+                rows = self.recipes.ingredient_names(dish.id) if self.recipes is not None else None
+                if rows is None:
+                    entry = self.catalog.get(dish.id)
+                    if entry is None:
+                        continue
+                    rows = [name for name in entry.key_ingredients if name not in entry.optional]
+                dish.missing = [
+                    row for row in rows if self.names.status(row, owned) == "unavailable"
+                ]
+        dishes = fewest_missing_first(dishes)
         dishes = [d.model_copy(update={"thumbnail_url": self._thumbnail(d.id)}) for d in dishes]
         return SuggestResponse(source="llm", dishes=dishes)
 

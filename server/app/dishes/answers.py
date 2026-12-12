@@ -89,12 +89,7 @@ SUGGEST_LIMIT = 36
 
 
 def fewest_missing_first(dishes: list[SuggestedDish]) -> list[SuggestedDish]:
-    """Dishes the model says need fewer missing ingredients come first; ties keep its order; at
-    most SUGGEST_LIMIT are kept.
-
-    The model is asked for best-first order but walks the dish list in its given order (round 3 of
-    research/experiments/dish_output_formats), so the server orders by the model's own `missing`
-    and then keeps the first SUGGEST_LIMIT."""
+    """Rank by the checked missing count and preserve the model order for ties."""
     return sorted(dishes, key=lambda d: len(d.missing))[:SUGGEST_LIMIT]
 
 

@@ -103,8 +103,10 @@ const val REVISION_FAILED_MESSAGE = "AI 수정안을 완성하지 못했어요. 
 // Client guidance assisted by Codex, 2026-11-24; human review pending.
 /** Validation failures describe the generated answer, not proof the user lacks a main ingredient. */
 fun revisionFailureMessage(code: String?): String = when(code) {
-    "unavailable_ingredient", "mentions_unavailable" ->
-        "보유하지 않은 재료가 수정안에 포함됐어요. 다시 시도하거나 원본을 확인해 주세요."
+    "unavailable_ingredient" ->
+        "냉장고 재료로 확인할 수 없는 항목이 수정안에 포함됐어요. 다시 시도하거나 원본을 확인해 주세요."
+    "mentions_unavailable" ->
+        "재료 목록에서 뺀 재료가 조리법에 남아 있어요. 다시 시도하거나 원본을 확인해 주세요."
     "main_dropped" -> "수정안에서 필요한 핵심 재료가 빠졌어요. 다시 제안받아 주세요."
     "bad_reference", "bad_kind", "unexplained_change" ->
         "AI가 바꾼 내용을 확인하지 못했어요. 다시 시도하거나 원본을 확인해 주세요."

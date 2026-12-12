@@ -13,9 +13,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
@@ -26,9 +29,9 @@ import com.example.mylittlechef.model.Ingredient
 fun FridgeShelves(
     ingredients: List<Ingredient>,
     modifier: Modifier = Modifier,
-    columns: Int = 4,
     minShelves: Int = 5,
-    shelfHeight: Dp = 90.dp,
+    shelfHeight: Dp = 72.dp,
+    itemHeight: Dp = 44.dp,
     lineColor: Color = MaterialTheme.colorScheme.outlineVariant,
     managing: Boolean = false,
     controlsEnabled: Boolean = true,
@@ -40,41 +43,73 @@ fun FridgeShelves(
     onSelectionChange: (Set<String>) -> Unit = {},
     onIngredientClick: (String) -> Unit = {}
 ) {
-    val groups = mapOf(null to ingredients)
-
     DragSelectionGroup(selectedNames, onSelectionChange, modifier, enabled=controlsEnabled, onStart=onLongPressIngredient) {
-    Column {
-        groups.forEach { (category, groupItems) ->
-            val rows = groupItems.chunked(columns)
-            val shelfCount = rows.size
-            repeat(shelfCount) { index ->
-                val rowItems = rows.getOrNull(index).orEmpty()
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    repeat(columns) { col ->
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            rowItems.getOrNull(col)?.let { ingredient ->
-                                key(ingredient.name) {
-                                    InventoryIngredientItem(
-                                        ingredient = ingredient,
-                                        managing = managing,
-                                        enabled = controlsEnabled,
-                                        onRemoveRequest = { onRemoveIngredient(ingredient.name) },
-                                        onLongPress = { onLongPressIngredient(ingredient.name) },
-                                        onIngredientClick = { onIngredientClick(ingredient.name) },
-                                        selected = ingredient.name in selectedNames,
-                                        appearance = catalog?.appearanceFor(ingredient.name)
-                                    )
-                                }
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            val textMeasurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val labelStyle = MaterialTheme.typography.labelMedium
+            val fixedItemWidth = 68.dp // 36dp icon + 32dp horizontal padding; no icon-label gap
+            val maxLabelWidth = (maxWidth - fixedItemWidth).coerceAtLeast(0.dp)
+            val maxLabelWidthPx = with(density) { maxLabelWidth.toPx() }
+            val measuredItems = ingredients.map { ingredient ->
+                val naturalLabelWidth = textMeasurer.measure(
+                    text = ingredient.name,
+                    style = labelStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                ).size.width.toFloat()
+                val labelWidth = with(density) { minOf(naturalLabelWidth, maxLabelWidthPx).toDp() }
+                ingredient to (fixedItemWidth + labelWidth).coerceAtMost(maxWidth)
+            }
+
+            val rows = mutableListOf<MutableList<Pair<Ingredient, Dp>>>()
+            var currentRow = mutableListOf<Pair<Ingredient, Dp>>()
+            var currentWidth = 0.dp
+            measuredItems.forEach { item ->
+                val itemWidth = item.second
+                val widthWithGap = if (currentRow.isEmpty()) itemWidth else currentWidth + 8.dp + itemWidth
+                if (currentRow.isNotEmpty() && widthWithGap > maxWidth) {
+                    rows += currentRow
+                    currentRow = mutableListOf()
+                    currentWidth = 0.dp
+                }
+                if (currentRow.isNotEmpty()) currentWidth += 8.dp
+                currentRow += item
+                currentWidth += itemWidth
+            }
+            if (currentRow.isNotEmpty()) rows += currentRow
+
+            val shelfCount = maxOf(rows.size, minShelves)
+            Column(Modifier.fillMaxWidth()) {
+                repeat(shelfCount) { index ->
+                    Row(
+                        Modifier.fillMaxWidth().height(shelfHeight),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rows.getOrNull(index).orEmpty().forEach { (ingredient, itemWidth) ->
+                            key(ingredient.name) {
+                                InventoryIngredientItem(
+                                    ingredient = ingredient,
+                                    managing = managing,
+                                    enabled = controlsEnabled,
+                                    onRemoveRequest = { onRemoveIngredient(ingredient.name) },
+                                    onLongPress = { onLongPressIngredient(ingredient.name) },
+                                    onIngredientClick = { onIngredientClick(ingredient.name) },
+                                    selected = ingredient.name in selectedNames,
+                                    appearance = catalog?.appearanceFor(ingredient.name),
+                                    modifier = Modifier.width(itemWidth).height(itemHeight)
+                                )
                             }
                         }
                     }
+                    HorizontalDivider(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = lineColor,
+                        thickness = 1.dp
+                    )
                 }
-
             }
         }
-    }
     }
 }

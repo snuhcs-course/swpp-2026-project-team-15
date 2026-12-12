@@ -9,20 +9,13 @@ unavailable, so the revision can replace it and say so (dish_revision study, rou
 """
 
 import json
-import re
 from collections.abc import Iterable
 from pathlib import Path
 
 from app.dishes.catalog import load_staples
-from app.dishes.synonyms import compact, with_synonyms
+from app.dishes.synonyms import plain_name, with_synonyms
 
 NAMES_FILE = Path(__file__).with_name("recipe_names.json")
-_PAREN = re.compile(r"\([^)]*\)")
-
-
-def _plain(name: str) -> str:
-    """A recipe row's name without its note in parentheses, compacted."""
-    return compact(_PAREN.sub("", name))
 
 
 def _synonyms(names: Iterable[str]) -> set[str]:
@@ -41,7 +34,7 @@ class RecipeNames:
         return cls(load_staples() if staples is None else staples, data["same"], data["kinds"])
 
     def canonical(self, name: str) -> str:
-        key = _plain(name)
+        key = plain_name(name)
         return self._same.get(key, key)
 
     def owned(self, ingredients: list[str]) -> set[str]:

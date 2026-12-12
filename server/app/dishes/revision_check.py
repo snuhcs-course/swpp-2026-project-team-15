@@ -16,7 +16,7 @@ from app.dishes.korean import attach
 from app.dishes.prompts import CHANGE_KINDS
 from app.dishes.roles import Availability
 from app.dishes.schemas import Change, RecipeStep, RevisedIngredient, RevisedRecipe, SourceRecipe
-from app.dishes.synonyms import compact, with_synonyms
+from app.dishes.synonyms import compact, plain_name, with_synonyms
 
 # Particles that may follow a one-character ingredient name in a step ("밥을 넣고", "밥으로").
 # The two-syllable ones were missing until the server review (2026-11-19).
@@ -55,8 +55,8 @@ def mentions(text: str, name: str, kept: set[str] | frozenset[str] = frozenset()
     count as 김 and 대파 or 파프리카 not as 파. The ``kept`` names are blanked out first, longest
     first, so a kept 고추장 does not count as a mention of a removed 고추. Only kept names that
     contain the removed name are blanked: a kept 오일 must not hide a removed 올리브 오일."""
-    kept_forms = {f for k in kept for f in with_synonyms([_key(k)])}
-    for form in with_synonyms([_key(name)]):
+    kept_forms = {f for k in kept for f in with_synonyms([plain_name(k)])}
+    for form in with_synonyms([plain_name(name)]):
         if not form:
             continue
         spaced, flat = text, _key(text)
@@ -71,22 +71,25 @@ def mentions(text: str, name: str, kept: set[str] | frozenset[str] = frozenset()
     return False
 
 
+def names_the_dish(name: str, dish_name: str) -> bool:
+    dish = compact(dish_name)
+    return any(
+        (len(form) >= 2 and form in dish) or (len(form) == 1 and dish.endswith(form))
+        for form in with_synonyms([plain_name(name)])
+    )
+
+
 def identity_missing(dish_name: str, recipe: SourceRecipe, status: Sequence[str]) -> list[str]:
     """Unavailable recipe ingredients that the dish is named after, in recipe order.
 
     A name of two or more characters counts when it (or a synonym) occurs in the dish name; a
     one-character name only when the dish name ends with it, because a Korean dish name ends in
     its head (김치볶음밥 -> 밥) while a leading syllable is often part of another word (김치)."""
-    dish = _key(dish_name)
     out: list[str] = []
     for row, s in zip(recipe.ingredients, status, strict=True):
         if s != "unavailable":
             continue
-        forms = [f for f in with_synonyms([_key(row.name)]) if f]
-        named = any(
-            (len(f) >= 2 and f in dish) or (len(f) == 1 and dish.endswith(f)) for f in forms
-        )
-        if named and row.name not in out:
+        if names_the_dish(row.name, dish_name) and row.name not in out:
             out.append(row.name)
     return out
 
@@ -101,8 +104,8 @@ def check_main_kept(
 
     Raises RefusalNeeded when an unavailable main ingredient is dropped without a replacement
     (the dish cannot be made) and Violation when an available one is dropped."""
-    revised_keys = {_key(r.name) for r in revised.ingredients}
-    source_keys = {_key(r.name) for r in recipe.ingredients}
+    revised_keys = {plain_name(r.name) for r in revised.ingredients}
+    source_keys = {plain_name(r.name) for r in recipe.ingredients}
     added = any(not _kept_in(r.name, source_keys) for r in revised.ingredients)
     named = {ref for c in changes for ref in c.ingredient_refs}
     for i, (row, s) in enumerate(zip(recipe.ingredients, status, strict=True), 1):
@@ -115,14 +118,22 @@ def check_main_kept(
 
 
 def check_short_mentions(
-    recipe: SourceRecipe, status: Sequence[str], revised: RevisedRecipe
+    recipe: SourceRecipe,
+    status: Sequence[str],
+    revised: RevisedRecipe,
+    changes: Sequence[Change] = (),
 ) -> None:
     """Raise Violation when a step or tip still names a removed one-character ingredient (밥, 김);
     ``check`` covers the longer names."""
-    revised_keys = {_key(r.name) for r in revised.ingredients}
-    for row, s in zip(recipe.ingredients, status, strict=True):
-        name = _key(row.name)
-        if s != "unavailable" or len(name) != 1 or _kept(name, revised_keys):
+    revised_keys = {plain_name(r.name) for r in revised.ingredients}
+    omissions = {ref for c in changes if c.kind == "omission" for ref in c.ingredient_refs}
+    for i, (row, s) in enumerate(zip(recipe.ingredients, status, strict=True), 1):
+        name = plain_name(row.name)
+        if (
+            (s != "unavailable" and i not in omissions)
+            or len(name) != 1
+            or _kept(name, revised_keys)
+        ):
             continue
         texts = [step.text for step in revised.steps] + revised.tips
         if any(mentions(t, name, revised_keys) for t in texts):
@@ -130,7 +141,7 @@ def check_short_mentions(
 
 
 def _kept(name: str, revised_keys: set[str]) -> bool:
-    return bool(with_synonyms([_key(name)]) & revised_keys)
+    return bool(with_synonyms([plain_name(name)]) & revised_keys)
 
 
 def check(
@@ -148,32 +159,43 @@ def check(
     if not isinstance(rows, list) or not rows or not steps:
         raise Violation("incomplete", "The revised recipe has no ingredients or steps")
     revised: list[RevisedIngredient] = []
+    supplied_labels = {_key(row.name) for row in recipe.ingredients} | {
+        _key(n) for n in owned_names
+    }
     for row in rows:
         # A provider that does not enforce the schema may send null or a number here.
         name = row.get("name") if isinstance(row, dict) else None
         if not isinstance(name, str) or not name.strip():
             raise Violation("incomplete", "A revised ingredient has no name")
         name = name.strip()
+        # Source notes can be trusted as part of the original label. A generated label
+        # such as "밥(옥수수 포함)" cannot be verified by looking up only its base ("밥").
+        if plain_name(name) != _key(name) and _key(name) not in supplied_labels:
+            raise Violation(
+                "unavailable_ingredient",
+                f"Use a supplied ingredient name instead of the new label {name}",
+            )
         if index.status(name, owned) == "unavailable":
             raise Violation("unavailable_ingredient", f"{name} is not among the owned ingredients")
         amount = row.get("amount")
         if amount is not None and not isinstance(amount, str):
             raise Violation("incomplete", "A revised amount is not text")
         revised.append(RevisedIngredient(name=name, amount=(amount or "").strip() or None))
-    revised_keys = {_key(r.name) for r in revised}
+    revised_keys = {plain_name(r.name) for r in revised}
     changes = _checked_changes(data.get("changes"), recipe)
     explained = {ref for c in changes for ref in c.ingredient_refs}
     for i, row in enumerate(recipe.ingredients, 1):
         if not _kept(row.name, revised_keys) and i not in explained:
             raise Violation("unexplained_change", "A dropped ingredient has no reason")
-    source_keys = {_key(r.name) for r in recipe.ingredients}
+    source_keys = {plain_name(r.name) for r in recipe.ingredients}
     added = [r for r in revised if not _kept_in(r.name, source_keys)]
     if added and not changes:
         raise Violation("unexplained_change", "A new ingredient has no reason")
+    omissions = {ref for c in changes if c.kind == "omission" for ref in c.ingredient_refs}
     gone = [
-        _key(r.name)
-        for r, s in zip(recipe.ingredients, status, strict=True)
-        if s == "unavailable" and not _kept(r.name, revised_keys)
+        plain_name(row.name)
+        for i, (row, state) in enumerate(zip(recipe.ingredients, status, strict=True), 1)
+        if (state == "unavailable" or i in omissions) and not _kept(row.name, revised_keys)
     ]
     for text in steps + tips:
         for name in gone:
@@ -192,7 +214,7 @@ def check(
 
 
 def _kept_in(name: str, source_keys: set[str]) -> bool:
-    return bool(with_synonyms([_key(name)]) & source_keys)
+    return bool(with_synonyms([plain_name(name)]) & source_keys)
 
 
 def _checked_changes(raw: object, recipe: SourceRecipe) -> list[Change]:

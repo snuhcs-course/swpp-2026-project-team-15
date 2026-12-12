@@ -6,7 +6,6 @@
 // Ingredient name completion added with Codex (GPT-6.1 Sol), 2026-10-17; human review pending.
 package com.example.mylittlechef.ui.fridge.components
 
-import com.example.mylittlechef.ui.components.SelectionBadge
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.Image
@@ -78,21 +77,29 @@ fun IngredientItem(
     ingredient: Ingredient,
     modifier: Modifier = Modifier,
     imageSize: Dp = 45.dp,
-    appearance: IngredientAppearance? = null,
-    selected: Boolean = false
+    appearance: IngredientAppearance? = null
 )
 {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(0.dp)
     )
     {
         val imageRes = ingredient.imageRes
         if (appearance != null) {
-            SelectionBadge(ingredient.name,
-                ingredientIconResource(if(ingredient.name=="감자") "potato" else if(ingredient.name in listOf("고추","청고추","홍고추","청양고추")) "chili" else appearance.iconKey),
-                Color(appearance.backgroundArgb),selected,size=imageSize,
-                shape=RoundedCornerShape(imageSize * .36f),iconTag="ingredient-icon-${ingredient.name}")
+            Icon(
+                painter = painterResource(
+                    ingredientIconResource(
+                        if (ingredient.name == "감자") "potato"
+                        else if (ingredient.name in listOf("고추", "청고추", "홍고추", "청양고추")) "chili"
+                        else appearance.iconKey
+                    )
+                ),
+                contentDescription = ingredient.name,
+                modifier = Modifier.size(imageSize).testTag("ingredient-icon-${ingredient.name}"),
+                tint = Color(0xFF000000)
+            )
         }
         else if (imageRes != null) {
             Image(
@@ -113,14 +120,13 @@ fun IngredientItem(
             )
         }
 
-        Spacer(Modifier.height(7.dp))
-
         Text(
             text = ingredient.name,
+            modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
+            color = Color(0xFF000000),
+            textAlign = TextAlign.Start,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
 

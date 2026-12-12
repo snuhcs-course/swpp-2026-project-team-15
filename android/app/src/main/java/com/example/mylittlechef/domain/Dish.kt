@@ -30,6 +30,13 @@ enum class DishSort(val label: String) {
     NAME("이름순")
 }
 
+/** Keep a dish's namesake visible when the missing list is too long to show in full. */
+internal fun missingIngredientSummary(dishName: String, missing: List<String>, limit: Int): String {
+    if (missing.size <= limit) return missing.joinToString(", ")
+    val (named, other) = missing.partition { it.isNotBlank() && dishName.contains(it) }
+    return (named + other).take(limit).joinToString(", ") + " 외 ${missing.size - limit}개"
+}
+
 fun sortDishes(dishes: List<Dish>, sort: DishSort): List<Dish> = when (sort) {
     DishSort.FEWEST_MISSING -> dishes.sortedWith(compareBy<Dish> { it.missing.size }.thenByDescending { it.have.size })
     DishSort.MOST_HAVE -> dishes.sortedWith(compareByDescending<Dish> { it.have.size }.thenBy { it.missing.size })

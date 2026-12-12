@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -46,14 +47,18 @@ fun InventoryIngredientItem(
     appearance: IngredientAppearance? = null,
     selected: Boolean = false,
     onLongPress: () -> Unit = onRemoveRequest,
-    onIngredientClick: () -> Unit = {}
+    onIngredientClick: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val gestureGroup = LocalSelectionTargets.current
     val groupedGestures = gestureGroup != null
     val outline = animateColorAsState(if(selected && managing) MaterialTheme.colorScheme.primary else Color.Transparent, tween(160), label="ingredient-selection").value
+    val rowShape = RoundedCornerShape(40.dp)
+    val rowBackground = appearance?.let { Color(it.backgroundArgb) } ?: MaterialTheme.colorScheme.surface
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 80.dp).clip(RoundedCornerShape(18.dp))
-            .border(1.5.dp, outline, RoundedCornerShape(18.dp)).padding(vertical = 4.dp)
+        modifier.fillMaxWidth().heightIn(min = 44.dp).clip(rowShape)
+            .background(rowBackground)
+            .border(1.5.dp, outline, rowShape).padding(vertical = 0.dp)
             .testTag("fridge-ingredient-" + ingredient.name)
             .selectionTarget(ingredient.name)
             .semantics {
@@ -70,6 +75,10 @@ fun InventoryIngredientItem(
             ),
         contentAlignment = Alignment.Center
     ) {
-        IngredientItem(ingredient, imageSize = 48.dp, appearance = appearance, selected=selected && managing)
+        IngredientItem(
+            ingredient,
+            imageSize = 36.dp,
+            appearance = appearance
+        )
     }
 }
