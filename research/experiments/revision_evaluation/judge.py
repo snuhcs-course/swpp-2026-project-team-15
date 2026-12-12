@@ -19,9 +19,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from app.dishes.errors import DishLLMError
-from app.dishes.llm import DEFAULT_MODEL, DishLLM
-from app.dishes.schemas import ReviseResponse
 from dotenv import load_dotenv
 from pydantic import (
     BaseModel,
@@ -31,6 +28,10 @@ from pydantic import (
     ValidationError,
     model_validator,
 )
+
+from app.dishes.errors import DishLLMError
+from app.dishes.llm import DEFAULT_MODEL, DishLLM
+from app.dishes.schemas import ReviseResponse
 
 from .contract import Observation, validate_artifact
 from .judge_providers import (

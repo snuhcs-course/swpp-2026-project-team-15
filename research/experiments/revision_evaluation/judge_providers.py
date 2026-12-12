@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+
 from app.dishes.errors import DishLLMError
 
 
