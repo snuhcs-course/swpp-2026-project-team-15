@@ -113,17 +113,107 @@ and telemetry. They contain no Judge prompt, score, latency, token, or cost fiel
 owns selection of rubric-relevant fields and construction of its minimized model payload. It should
 store the source observation identity so a Judge result remains auditable.
 
+From the repository root, preview the exact minimized payload for one eligible observation without
+constructing a model or reading a credential:
+
+```bash
+PYTHONPATH=server:research uv run --project server --locked python \
+  -m experiments.revision_evaluation.judge \
+  research/experiments/revision_evaluation/fixtures/contract-v1/observations/revised-after-reask-429__r01/attempt-001.json
+```
+
+Add `--allow-live-api --model <model-id>` to evaluate through the existing
+OpenRouter `DishLLM` client (the default). For research comparisons, add
+`--provider gemini` or `--provider openai`; there is no automatic fallback.
+After validating the observation, live mode automatically loads `server/.env`
+using the module's location, regardless of the working directory. Existing environment variables
+take precedence (`override=False`). Set the selected `OPENROUTER_API_KEY`, `GEMINI_API_KEY`,
+or `OPENAI_API_KEY` in that file or the environment; a missing file is allowed, but a missing
+or blank selected key fails before model construction. Offline preview does not load the file.
+Model selection uses `--model` first, then `GEMINI_MODEL` or `OPENAI_MODEL` for those providers,
+or the existing OpenRouter default. `DISH_LLM_MODEL` does not select the Judge model.
+This research command uses the server dev
+environment, which already includes `python-dotenv`.
+
+For example, with `OPENROUTER_API_KEY` already in `server/.env`, run from the repository root:
+
+```bash
+PYTHONPATH=server:research uv run --project server --locked python \
+  -m experiments.revision_evaluation.judge \
+  research/experiments/revision_evaluation/fixtures/contract-v1/observations/revised-after-reask-429__r01/attempt-001.json \
+  --allow-live-api
+```
+
+This command can incur provider charges and sends the minimized recipe payload to the provider.
+It prints one judgment linked to the exact source-byte hash, rubric, prompt and model, and does not
+modify the observation or publish an aggregate pass/fail result. The client may retry HTTP attempts
+inside that one logical call according to its existing policy.
+Gemini and OpenAI use one non-retried SDK request; provider/model, token-limit and retry
+settings differ, so their raw judgments are not interchangeable measurements. Use a new
+`--output-dir /path/to/new-directory` for paid research calls: it exclusively saves source,
+key-free request, available raw assistant answer/metadata, validated judgment and status.
+If omitted, the historical stdout-only behavior remains. An interrupted/failed directory is
+never repaired or overwritten; inspect it, then choose a fresh directory. No key or raw
+provider error body is saved. This single-observation CLI has no batch-wide attempt cap.
+Evidence splits source/prompt identity (`source.json`), resolved provider/model
+(`invocation.json`), and returned model identity when available (`response-metadata.json`).
+OpenAI token/context limits use the fixed `token_limit` failure code, including an
+incomplete response with `max_output_tokens`; the CLI never retries these failures.
+Consumers must require both a success status and a validated judgment before accepting a run.
+Exception: an otherwise valid refused response whose `refusal_reason` is null, empty or
+whitespace-only is a response defect, not an input error. Code emits A=Fail and B–E=N/A
+without loading credentials or constructing/calling a model, recording `judge_model: null`
+and `judge_calls: 0`. `evaluate()` applies the same rule before model use. A nonempty
+reason still receives model evaluation; malformed inputs retain their input-error behavior.
+Without `--allow-live-api`, the CLI remains preview-only, including this local case.
+Output rejection includes the fixed local rule and schema field/error types, without echoing
+the model response, unknown field names, or credential values.
+
+### Binary A–E rubric
+
+Rubric `revision-evaluation-a-e/2026-11-27` uses scored **Fail=0 / Pass=1**,
+not partial credit. Evaluate applicable criteria independently:
+
+| Criterion                            | Pass condition / applicability                                                                                                                                                                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A — Request handling                 | Appropriate revise/refuse decision and actual request fulfillment; refusal reasons belong here. A always applies. Appropriate refusal can Pass.                                                                                                                                                  |
+| B — Ingredient omission/substitution | Choices respect inventory/staples, preserve necessary functions and suit ingredient use/state. No choice means N/A. Roles alone do not establish indispensability.                                                                                                                               |
+| C — Cooking-process adaptation       | Required or performed step/quantity/preparation/time/order edits are suitable and no necessary edit is missing. No required or performed adaptation means N/A. List each distinct cooking action once.                                                                                           |
+| D — Final consistency                | Ingredients, steps and tips have no explicit incompatible claims or stale removed/replaced instructions. Applies to revised results, including inherited contradictions; identify inherited versus introduced defects in evidence. Missing preparation alone is not necessarily a contradiction. |
+| E — User-visible explanation         | Every substantive ingredient/cooking change is accurately explained with valid grouping/reasons; missing or fictitious explanations Fail. Exclude equivalent wording/numbering. Grouping several changes in one explanation is allowed. No substantive or claimed change means N/A.              |
+
+Refusals evaluate only A; B–E are N/A. A failure does not suppress revised B–E.
+C and D can both Fail for one defect with criterion-specific evidence. Recipe defects
+do not automatically fail E: assess explanations of actual changes, not unperformed
+changes that were never claimed. Applicability is semantic, not raw recipe inequality.
+
+Results use `revision-evaluation-judgment/v3` with the same `state`/`score` shape.
+Fail requires a brief reason and concrete evidence. Pass contains only state/score;
+valid optional explanations (including empty evidence) are accepted then omitted.
+`not_applicable` means no subject, with null score and optional brief reason.
+`deferred` remains available for applicable criteria lacking enough information,
+with null score and a required missing-information reason, not evidence.
+Missing required response content is a defect, not deferral; revised E must be
+scored or N/A. Unused provider explanation fields are required but nullable and
+omitted after validation. One model call still returns full A–E and both subject lists.
+
+Historical v1/v2 results and labels are not rewritten. Their score 1 means partial
+credit, not binary Pass; v3 is not compatible with v2 comparison/conversion consumers.
+Prompt hashes cover the updated instructions and provider schema. Contract tests
+check format and validation, not empirical culinary judgment accuracy.
+
 ## Regeneration and validation
 
 ### Offline command entry point
 
-From the repository root in PowerShell, using the existing server environment:
+From the repository root, using the existing server environment:
 
-```powershell
-$env:PYTHONPATH = "$PWD\server;$PWD\research"
-.\server\.venv\Scripts\python.exe -m experiments.revision_evaluation
-.\server\.venv\Scripts\python.exe -m experiments.revision_evaluation --cases R02a R01a --repetitions 3
-.\server\.venv\Scripts\python.exe -m experiments.revision_evaluation --validate-fixtures
+```bash
+PYTHONPATH=server:research uv run --project server --locked python -m experiments.revision_evaluation
+PYTHONPATH=server:research uv run --project server --locked python \
+  -m experiments.revision_evaluation --cases R02a R01a --repetitions 3
+PYTHONPATH=server:research uv run --project server --locked python \
+  -m experiments.revision_evaluation --validate-fixtures
 ```
 
 Default invocation validates the committed contract bundle and prints a dry-run plan
@@ -153,9 +243,13 @@ missing rather than being invented as zero. No credential is printed.
 The following commands can incur provider charges. Set the key in the process
 environment beforehand; the runner does not discover or load `.env` files.
 
-```powershell
-.\server\.venv\Scripts\python.exe -m experiments.revision_evaluation --allow-live-api --max-http-attempts 6 --run-id revision-demo --cases R02a --repetitions 1
-.\server\.venv\Scripts\python.exe -m experiments.revision_evaluation --resume data/dish-revision-evaluation/revision-demo --allow-live-api
+```bash
+PYTHONPATH=server:research uv run --project server --locked python \
+  -m experiments.revision_evaluation --allow-live-api --max-http-attempts 6 \
+  --run-id revision-demo --cases R02a --repetitions 1
+PYTHONPATH=server:research uv run --project server --locked python \
+  -m experiments.revision_evaluation \
+  --resume data/dish-revision-evaluation/revision-demo --allow-live-api
 ```
 
 A new run writes beneath `--output-parent` (default: repository-relative
@@ -245,8 +339,10 @@ implemented as dedicated options; use the existing test/API commands below inste
 From the repository root, run the end-to-end CLI tests with disposable local Git
 inputs and `httpx.MockTransport`:
 
-```powershell
-.\server\.venv\Scripts\python.exe -m pytest server/tests/experiments/revision_evaluation/test_cli_execution.py -q -p no:cacheprovider
+```bash
+uv run --project server --locked python -m pytest \
+  server/tests/experiments/revision_evaluation/test_cli_execution.py \
+  -q -p no:cacheprovider
 ```
 
 These tests replace only the HTTP transport and source/configuration location;
@@ -259,13 +355,14 @@ and artifact behavior, not culinary quality or live provider compatibility.
 
 ### Offline deterministic rescore preview
 
-After setting `PYTHONPATH` as above, this PowerShell command prints a fresh JSON
+This Bash command prints a fresh JSON
 summary using the current deterministic evaluator and the stored raw observations.
 It does not construct a model, read an API key, run production checks or invoke a
 Judge. The committed bundle provides a reproducible example:
 
-```powershell
-@'
+```bash
+PYTHONPATH=server:research uv run --project server --locked python - \
+  research/experiments/revision_evaluation/fixtures/contract-v1 <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -282,7 +379,7 @@ rescored = {
 }
 summary = summarize_run(metadata, rescored, generated_at=stored.generated_at)
 print(json.dumps(summary.model_dump(by_alias=True), ensure_ascii=True, indent=2))
-'@ | .\server\.venv\Scripts\python.exe - research/experiments/revision_evaluation/fixtures/contract-v1
+PY
 ```
 
 Replace the final path with an existing self-contained run directory containing
@@ -305,10 +402,11 @@ recorded confirmed subtotal is retained.
 
 ### Contract asset generation
 
-From `research/`:
+From the repository root:
 
-```powershell
-..\server\.venv\Scripts\python.exe -m experiments.revision_evaluation.generate_contract
+```bash
+PYTHONPATH=server:research uv run --project server --locked python \
+  -m experiments.revision_evaluation.generate_contract
 ```
 
 Generation is deterministic. Contract tests compare the generated in-memory values with every
